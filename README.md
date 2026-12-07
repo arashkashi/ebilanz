@@ -139,7 +139,9 @@ year the ledger answers `equity_movements(year)`; its figures must add up to the
 
 One shareholder (the GCD shareholder tuple is written once); a fiscal year equal to the calendar year;
 the Gesamtkostenverfahren only (no Umsatzkostenverfahren); no Ergebnisverwendung (the result is
-the Jahresüberschuss, `incomeStatementendswithBalProfit` false); no Überleitungsrechnung (an HGBM
+the Jahresüberschuss, `incomeStatementendswithBalProfit` false; so a UG that books its § 5a Abs. 3
+GmbHG Rücklage within the closing year, 2496 against 0846, is refused twice: 2496 is not mapped and
+0846 rises; book it in the following year, when the result is appropriated); no Überleitungsrechnung (an HGBM
 balance sheet that differs from the tax one); the steuerliche Gewinnermittlung and Anlagenspiegel
 report parts are not produced.
 
