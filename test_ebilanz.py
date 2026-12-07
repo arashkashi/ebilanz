@@ -141,7 +141,7 @@ def parse(xbrl):
     root = ET.fromstring(xbrl.encode("utf-8"))
     facts, nils, elements = {}, set(), []
     for e in root:
-        if e.tag.startswith(GAAP_NS):
+        if e.tag.startswith(GAAP_NS) and e.tag != GAAP_NS + ebilanz.KONTENNACHWEIS:
             name = e.tag[len(GAAP_NS):]
             elements.append((name, e))
             if e.get(XSI_NIL) == "true":
@@ -573,9 +573,457 @@ class EricValidationTests(Fixture):
         self.assertEqual(code, 0)
 
 
+# ---------------------------------------------------------------------------------------------------
+# Generic companies: three fictitious Kapitalgesellschaften with their own charts, lines and Stammdaten
+# ---------------------------------------------------------------------------------------------------
+
+def stammdaten(name, legal, **extra):
+    rows = {"company_name": name, "legal_status": legal, "street": "Musterstraße", "house_no": "7", "zip": "80331",
+            "city": "München", "country": "Deutschland", "steuernummer": "9143012345678", "land": "Bayern",
+            "register_number": "HRB 000001", "ust_idnr": "", "business": "Handel und Dienstleistungen",
+            "income_classification": "trade", "accounting_standard": "HAOE", "shareholder_name": "Max Muster",
+            "shareholder_legal_status": "NPP", "shareholder_share": "1/1"}
+    rows.update(extra)
+    return "key,value,note\n" + "".join(f'{k},"{v}",\n' for k, v in rows.items())
+
+
+def balanced(accounts, plug="1200"):
+    """The accounts with the plug account's opening and closing set so that each column sums to zero."""
+    out = dict(accounts)
+    name, line, kind, _, _ = out[plug]
+    opening = -sum((o for a, (_, _, _, o, _) in out.items() if a != plug), D(0))
+    closing = -sum((c for a, (_, _, _, _, c) in out.items() if a != plug), D(0))
+    out[plug] = (name, line, kind, opening, closing)
+    return out
+
+
+class GenericLedger(Ledger):
+    """The interface with any line codes; the Jahresabschluss totals computed from the lines alone."""
+
+    def __init__(self, accounts, movements=None, **kw):
+        super().__init__(accounts, **kw)
+        if movements is not None:
+            self.equity_movements = lambda year: movements
+
+    def totals(self, year, tb=None):
+        tb = tb or self.trial_balance(year)
+        by, result = defaultdict(Decimal), D(0)
+        for a, r in tb.items():
+            _, line, kind, _, _ = self.accounts[a]
+            if r.closing == 0:
+                continue
+            if line.startswith("P."):
+                by[line] += -r.closing
+            elif line.startswith("G"):
+                by[line] += -r.closing if kind == "ertrag" else r.closing
+                result -= r.closing
+            else:
+                by[line] += r.closing
+        equity = sum((v for k, v in by.items() if k.startswith("P.A")), D(0)) + result
+        deficit = -equity if equity < 0 else D(0)
+        aktiva = sum((v for k, v in by.items() if not k.startswith(("P.", "G"))), D(0)) + deficit
+        passiva = max(equity, D(0)) + sum((v for k, v in by.items() if k.startswith("P.") and not k.startswith("P.A")), D(0))
+        return {"by_position": dict(by), "result": result, "equity": equity, "deficit": deficit,
+                "aktiva": aktiva, "passiva": passiva}
+
+
+# A trading GmbH (Kleinstkapitalgesellschaft, MicroBilG GuV): sales at 19 %, 7 % and to the EU, goods in
+# stock, staff, a profit. Vorsteuer is a receivable; the liabilities are one line (P.C).
+TRADING_GMBH = balanced({
+    "0420": ("Büroeinrichtung", "A.II", "aktiva", D("8000.00"), D("6500.00")),
+    "3980": ("Bestand Waren", "B.I", "aktiva", D("12000.00"), D("15000.00")),
+    "1400": ("Forderungen aus L+L", "B.II", "aktiva", D("9000.00"), D("14280.00")),
+    "1576": ("Vorsteuer 19 %", "B.II", "aktiva", D("0.00"), D("950.00")),
+    "1200": ("Bank", "B.IV", "aktiva", D("0"), D("0")),
+    "0800": ("Gezeichnetes Kapital", "P.A.I", "passiva", D("-25000.00"), D("-25000.00")),
+    "0860": ("Gewinnvortrag", "P.A.IV", "passiva", D("-6000.00"), D("-6000.00")),
+    "0963": ("Körperschaftsteuerrückstellung", "P.B", "passiva", D("0.00"), D("-2400.00")),
+    "0977": ("Rückstellungen für Abschluss", "P.B", "passiva", D("-1500.00"), D("-1800.00")),
+    "1600": ("Verbindlichkeiten aus L+L", "P.C", "passiva", D("-7000.00"), D("-9500.00")),
+    "1741": ("Lohn- und Kirchensteuer", "P.C", "passiva", D("-600.00"), D("-650.00")),
+    "1742": ("Sozialversicherung", "P.C", "passiva", D("-900.00"), D("-950.00")),
+    "1776": ("Umsatzsteuer 19 %", "P.C", "passiva", D("-1100.00"), D("-3100.00")),
+    "8400": ("Erlöse 19 %", "G1", "ertrag", D("0"), D("-160000.00")),
+    "8300": ("Erlöse 7 %", "G1", "ertrag", D("0"), D("-30000.00")),
+    "8125": ("Steuerfreie igL", "G1", "ertrag", D("0"), D("-25000.00")),
+    "8700": ("Erlösschmälerungen", "G1", "ertrag", D("0"), D("2000.00")),
+    "2700": ("Sonstige Erträge", "G2", "ertrag", D("0"), D("-500.00")),
+    "3400": ("Wareneingang 19 %", "G3", "aufwand", D("0"), D("98000.00")),
+    "3300": ("Wareneingang 7 %", "G3", "aufwand", D("0"), D("18000.00")),
+    "3950": ("Bestandsveränderungen Waren", "G3", "aufwand", D("0"), D("-3000.00")),
+    "4120": ("Gehälter", "G4", "aufwand", D("0"), D("42000.00")),
+    "4130": ("Gesetzliche soziale Aufwendungen", "G4", "aufwand", D("0"), D("8600.00")),
+    "4830": ("Abschreibungen", "G5", "aufwand", D("0"), D("1500.00")),
+    "4210": ("Miete", "G6", "aufwand", D("0"), D("12000.00")),
+    "4360": ("Versicherungen", "G6", "aufwand", D("0"), D("900.00")),
+    "4980": ("Sonstiger Betriebsbedarf", "G6", "aufwand", D("0"), D("1300.00")),
+    "2200": ("Körperschaftsteuer", "G8", "aufwand", D("0"), D("2400.00")),
+    "4320": ("Gewerbesteuer", "G8", "aufwand", D("0"), D("2600.00")),
+    "4510": ("Kfz-Steuer", "G9", "aufwand", D("0"), D("200.00")),
+})
+
+# A service UG with a loss in the year its capital was paid in: the 1.000 subscribed in the founding year
+# were not called (0820 deducted from the capital) and are paid in this year: an Einlage of 1.000.
+SERVICE_UG = balanced({
+    "0027": ("EDV-Software", "A.I", "aktiva", D("0.00"), D("800.00")),
+    "1200": ("Bank", "B.IV", "aktiva", D("0"), D("0")),
+    "0800": ("Gezeichnetes Kapital", "P.A.I", "passiva", D("-1000.00"), D("-1000.00")),
+    "0820": ("Ausstehende Einlagen, nicht eingefordert", "P.A.I", "passiva", D("1000.00"), D("0.00")),
+    "0868": ("Verlustvortrag", "P.A.IV", "passiva", D("400.00"), D("400.00")),
+    "0977": ("Rückstellungen", "P.B", "passiva", D("-500.00"), D("-700.00")),
+    "0730": ("Gesellschafterdarlehen", "P.C1", "passiva", D("-2000.00"), D("-5000.00")),
+    "1576": ("Vorsteuer 19 %", "P.C2", "passiva", D("0.00"), D("210.00")),
+    "1776": ("Umsatzsteuer 19 %", "P.C2", "passiva", D("0.00"), D("-570.00")),
+    "8400": ("Erlöse 19 %", "G1", "ertrag", D("0"), D("-3000.00")),
+    "8338": ("Erlöse Drittland, nicht steuerbar", "G1", "ertrag", D("0"), D("-1200.00")),
+    "4822": ("Abschreibungen auf immaterielle VG", "G5", "aufwand", D("0"), D("200.00")),
+    "4950": ("Rechts- und Beratungskosten", "G6", "aufwand", D("0"), D("4500.00")),
+    "4925": ("Internetkosten", "G6", "aufwand", D("0"), D("600.00")),
+    "4970": ("Nebenkosten des Geldverkehrs", "G6", "aufwand", D("0"), D("120.00")),
+    "2100": ("Zinsen", "G7", "aufwand", D("0"), D("80.00")),
+})
+
+# A small GmbH (kleine Kapitalgesellschaft, § 267 HGB) with the full GuV nach dem Gesamtkostenverfahren:
+# production with work in progress, a managing shareholder, interest, and a distribution of 15.000
+# from the profit carried forward.
+SMALL_GMBH = balanced({
+    "0027": ("EDV-Software", "A.I", "aktiva", D("6000.00"), D("4000.00")),
+    "0210": ("Maschinen", "A.II", "aktiva", D("90000.00"), D("80000.00")),
+    "7050": ("Unfertige Erzeugnisse", "B.I", "aktiva", D("10000.00"), D("16000.00")),
+    "1400": ("Forderungen aus L+L", "B.II", "aktiva", D("30000.00"), D("42000.00")),
+    "1576": ("Vorsteuer 19 %", "B.II", "aktiva", D("0.00"), D("1900.00")),
+    "1200": ("Bank", "B.IV", "aktiva", D("0"), D("0")),
+    "0800": ("Gezeichnetes Kapital", "P.A.I", "passiva", D("-50000.00"), D("-50000.00")),
+    "0840": ("Kapitalrücklage", "P.A.II", "passiva", D("-10000.00"), D("-10000.00")),
+    "0860": ("Gewinnvortrag", "P.A.IV", "passiva", D("-40000.00"), D("-25000.00")),
+    "0956": ("Gewerbesteuerrückstellung", "P.B", "passiva", D("-3000.00"), D("-4100.00")),
+    "0963": ("Körperschaftsteuerrückstellung", "P.B", "passiva", D("-3500.00"), D("-4600.00")),
+    "0640": ("Bankdarlehen", "P.C", "passiva", D("-40000.00"), D("-30000.00")),
+    "1600": ("Verbindlichkeiten aus L+L", "P.C", "passiva", D("-12000.00"), D("-15500.00")),
+    "1776": ("Umsatzsteuer 19 %", "P.C", "passiva", D("-2500.00"), D("-6400.00")),
+    "8400": ("Erlöse 19 %", "GKV1", "ertrag", D("0"), D("-420000.00")),
+    "8125": ("Steuerfreie igL", "GKV1", "ertrag", D("0"), D("-60000.00")),
+    "8960": ("Bestandsveränderungen unfertige Erzeugnisse", "GKV2", "ertrag", D("0"), D("-6000.00")),
+    "2742": ("Versicherungsentschädigungen", "GKV4", "ertrag", D("0"), D("-1500.00")),
+    "3000": ("Roh-, Hilfs- und Betriebsstoffe", "GKV5", "aufwand", D("0"), D("150000.00")),
+    "3106": ("Fremdleistungen 19 %", "GKV5", "aufwand", D("0"), D("30000.00")),
+    "4120": ("Gehälter", "GKV6", "aufwand", D("0"), D("140000.00")),
+    "4124": ("Geschäftsführergehalt Gesellschafter", "GKV6", "aufwand", D("0"), D("72000.00")),
+    "4130": ("Gesetzliche soziale Aufwendungen", "GKV6", "aufwand", D("0"), D("29000.00")),
+    "4822": ("Abschreibungen auf immaterielle VG", "GKV7", "aufwand", D("0"), D("2000.00")),
+    "4830": ("Abschreibungen auf Sachanlagen", "GKV7", "aufwand", D("0"), D("10000.00")),
+    "4210": ("Miete", "GKV8", "aufwand", D("0"), D("24000.00")),
+    "4950": ("Rechts- und Beratungskosten", "GKV8", "aufwand", D("0"), D("6000.00")),
+    "2650": ("Sonstige Zinsen", "GKV11", "ertrag", D("0"), D("-300.00")),
+    "2100": ("Zinsen", "GKV13", "aufwand", D("0"), D("1900.00")),
+    "2200": ("Körperschaftsteuer", "GKV14", "aufwand", D("0"), D("4600.00")),
+    "2208": ("Solidaritätszuschlag", "GKV14", "aufwand", D("0"), D("253.00")),
+    "4320": ("Gewerbesteuer", "GKV14", "aufwand", D("0"), D("4100.00")),
+    "4510": ("Kfz-Steuer", "GKV16", "aufwand", D("0"), D("300.00")),
+})
+
+COMPANIES = {
+    "trading GmbH": (TRADING_GMBH, stammdaten("Muster Handels GmbH", "GmbH")),
+    "service UG": (SERVICE_UG, stammdaten("Muster Service UG (haftungsbeschränkt)", "UG (haftungsbeschränkt)")),
+    "small GmbH": (SMALL_GMBH, stammdaten("Muster Technik GmbH", "gmbh", size_class="klein", kontennachweis="ja")),
+}
+
+
+class GenericFixture(Fixture):
+    def company(self, name, accounts=None, stamm=None, movements=None, today=TODAY):
+        default_accounts, default_stamm = COMPANIES[name]
+        path = self.write(f"{name}.csv", stamm or default_stamm)
+        ledger = GenericLedger(accounts or default_accounts, movements=movements)
+        return ebilanz.generate(ledger, 2025, path, preliminary=True, today=today), ledger
+
+    def company_refusal(self, name, **kw):
+        with self.assertRaises(SystemExit) as refused:
+            self.company(name, **kw)
+        return str(refused.exception)
+
+
+class ThreeCompaniesTests(GenericFixture):
+    """Each company: ties to its totals, validates, reads back to its ledger, and is deterministic."""
+
+    def check(self, name):
+        (xml, md, f), ledger = self.company(name)
+        t = ledger.totals(2025)
+        v, root = f["values"], f["root"]
+        gaap = f["gaap"]
+        self.assertEqual((v["bs.ass"], v["bs.eqLiab"]), (t["aktiva"], t["passiva"]))
+        self.assertEqual(v[root], t["result"])
+        self.assertEqual(v["bs.eqLiab.equity.netIncome"], t["result"])
+        self.assertEqual(v["BVV.profitLoss"], t["result"])
+        self.assertEqual(v["BVV.profitLoss.assetsCurrentYear"], t["equity"])
+        errors, _ = validate.validate(self.write(f"{name}.xbrl", xml))
+        self.assertEqual(errors, [], name)
+        # read back: every account on the element under its line's anchor, every line on its anchor
+        facts, nils, _, root_el = parse(xml)
+        anchors = {**ebilanz.BILANZ_ANCHOR, **ebilanz.GUV_ANCHOR[f["shell"]]}
+        mapping = ebilanz.read_mapping()
+        by_element = defaultdict(Decimal)
+        for a, (_, line, _, _, closing) in ledger.accounts.items():
+            if closing == 0:
+                continue
+            element = next(e for e in ebilanz.Mapping.candidates(mapping[a], closing)
+                           if e == anchors[line] or anchors[line] in ebilanz.ebilanz_ancestors(gaap, e))
+            by_element[element] += closing if gaap[element]["balance"] == "debit" else -closing
+        for element, amount in by_element.items():
+            self.assertEqual(facts[element], amount, element)
+        lines = defaultdict(Decimal)                   # G6/G7 and G8/G9 share one line of the MicroBilG GuV
+        for line, amount in t["by_position"].items():
+            lines[anchors[line]] += amount
+        for anchor, amount in lines.items():
+            self.assertEqual(facts.get(anchor, D(0)), amount, anchor)
+        start = -sum((o for a, (_, line, _, o, _) in ledger.accounts.items() if line.startswith("P.A")), D(0))
+        self.assertEqual(facts["BVV.profitLoss.assetsPreviousYear.assets"], start)
+        self.assertEqual(facts["BVV.profitLoss"], facts["BVV.profitLoss.assetsCurrentYear"] - start
+                         + facts.get("BVV.profitLoss.withdrawalDistrib", D(0)) - facts.get("BVV.profitLoss.contribution", D(0)))
+        # deterministic: the same books give the same bytes
+        (xml2, md2, _), _ = self.company(name)
+        self.assertEqual((xml, md), (xml2, md2))
+        return xml, md, f, facts, nils
+
+    def test_a_trading_gmbh_with_stock_staff_and_a_profit(self):
+        xml, md, f, facts, _ = self.check("trading GmbH")
+        P = "is.netIncome.regular.operatingTC.grossTradingProfit."
+        self.assertGreater(facts["ismi.netIncome"], 0)
+        self.assertEqual(facts[P + "totalOutput.netSales.grossSales.generalRateVAT"], D("160000.00"))
+        self.assertEqual(facts[P + "totalOutput.netSales.grossSales.reducedRateVAT"], D("30000.00"))
+        self.assertEqual(facts[P + "totalOutput.netSales.grossSales.taxExemptUStG4_1b.VIES_ID"], D("25000.00"))
+        self.assertEqual(facts["ismi.netIncome.netSales"], D("213000.00"))
+        self.assertEqual(facts[P + "materialServices.material.purchased.inventoryChange"], D("-3000.00"))
+        self.assertEqual(facts["bs.ass.currAss.inventory.finishedAndMerch.merchandise.new"], D("15000.00"))
+        self.assertEqual(facts["bs.ass.currAss.receiv.other.vat"], D("950.00"))           # Vorsteuer as a receivable
+        self.assertEqual(facts["ismi.netIncome.staff"], D("50600.00"))
+        self.assertIn("genInfo.company.id.legalStatus.legalStatus.GMBH", xml)
+        self.assertIn("shell-fiscal-microbilg.xsd", xml)
+        self.assertNotIn("BVV.profitLoss.contribution\" contextRef=\"D\" unitRef=\"EUR\" decimals", xml)
+
+    def test_a_service_ug_with_a_loss_and_its_capital_paid_in(self):
+        xml, md, f, facts, nils = self.check("service UG")
+        self.assertLess(facts["ismi.netIncome"], 0)
+        self.assertEqual(facts["BVV.profitLoss.contribution"], D("1000.00"))
+        self.assertIn("BVV.profitLoss.withdrawalDistrib", nils)
+        self.assertEqual(facts["BVV.profitLoss.assetsPreviousYear.assets"], D("-400.00"))
+        self.assertEqual(facts["bs.ass.deficitNotCoveredByCapital"], D("700.00"))      # 1.000 - 400 - 1.300
+        self.assertEqual(facts["BVV.profitLoss.assetsCurrentYear"], D("-700.00"))
+        self.assertIn("genInfo.company.id.legalStatus.legalStatus.UG", xml)
+        self.assertIn(">9143012345678<", xml)                       # the 13-digit form, Bayern
+        self.assertIn("Einlagen im Wirtschaftsjahr", md)
+
+    def test_a_small_gmbh_with_the_full_guv_and_a_kontennachweis(self):
+        xml, md, f, facts, nils = self.check("small GmbH")
+        self.assertEqual(f["shell"], "gkv")
+        self.assertIn("de-gaap-ci-2024-04-01-shell-fiscal.xsd", xml)
+        self.assertNotIn("ismi.", xml)
+        T = "is.netIncome.regular.operatingTC."
+        self.assertEqual(facts[T + "grossTradingProfit.totalOutput.netSales"], D("480000.00"))
+        self.assertEqual(facts[T + "grossTradingProfit.totalOutput.inventoryChange.increaseGoodsInProgress"], D("6000.00"))
+        self.assertEqual(facts[T + "grossTradingProfit.materialServices"], D("180000.00"))
+        self.assertEqual(facts[T + "staff"], D("241000.00"))
+        self.assertEqual(facts[T + "staff.salaries.managerPartner"], D("72000.00"))
+        self.assertEqual(facts["is.netIncome.regular.fin.netInterest.expenses"], D("1900.00"))
+        self.assertEqual(facts["is.netIncome.tax"], D("8953.00"))
+        self.assertEqual(facts["is.netIncome.otherTaxes"], D("300.00"))
+        self.assertEqual(facts["BVV.profitLoss.withdrawalDistrib"], D("15000.00"))       # the distribution
+        self.assertIn("BVV.profitLoss.contribution", nils)
+        g = {e.tag.split("}")[1]: e for e in ET.fromstring(xml.encode()).iter() if e.tag.startswith(GCD_NS)}
+        for name in ("reportElements.GuV", "reportElements.KS", "sizeClass.sizeClass.KK", "reportedSizeClassBs.K",
+                     "reportedSizeClassIs.M"):
+            key = next(k for k in g if k.endswith(name))
+            self.assertNotEqual(g[key].get(XSI_NIL), "true", name)
+        self.assertEqual(g["genInfo.report.id.reportElement.reportElements.GuVMicroBilG"].get(XSI_NIL), "true")
+        self.assertNotIn("notesMicroBilG", xml)
+        entries = re.findall(r"<de-gaap-ci:detailedInformation\.accountBalances>", xml)
+        self.assertEqual(len(entries), sum(1 for _, _, _, _, c in SMALL_GMBH.values() if c != 0))
+        self.assertIn(">de-gaap-ci:is.netIncome.regular.operatingTC.staff.salaries.managerPartner<", xml)
+        self.assertIn("## Kontennachweis", md)
+
+    def test_the_three_validate_against_the_full_schema_files(self):
+        folder = os.environ.get("EBILANZ_TAXONOMY_DIR")
+        if not folder:
+            self.skipTest("set EBILANZ_TAXONOMY_DIR to the unzipped taxonomy to check against its .xsd files")
+        for name in COMPANIES:
+            (xml, _, _), _ = self.company(name)
+            errors, notes = validate.validate(self.write(f"{name}.xbrl", xml), folder)
+            self.assertEqual(errors, [], name)
+            self.assertIn("checked against the full schema files", notes[0])
+
+
+class EquityMovementTests(GenericFixture):
+    def bvv(self, name, **kw):
+        (_, _, f), _ = self.company(name, **kw)
+        v = f["values"]
+        return v.get("BVV.profitLoss.contribution", D(0)), v.get("BVV.profitLoss.withdrawalDistrib", D(0)), v
+
+    def test_capital_paid_in_during_the_year(self):
+        self.assertEqual(self.bvv("service UG")[:2], (D("1000.00"), D(0)))
+
+    def test_a_capital_increase_with_a_premium(self):
+        accounts = dict(SMALL_GMBH)
+        accounts["0800"] = ("Gezeichnetes Kapital", "P.A.I", "passiva", D("-50000.00"), D("-60000.00"))
+        accounts["0840"] = ("Kapitalrücklage", "P.A.II", "passiva", D("-10000.00"), D("-15000.00"))
+        accounts["0860"] = ("Gewinnvortrag", "P.A.IV", "passiva", D("-40000.00"), D("-40000.00"))     # no distribution
+        contribution, withdrawal, v = self.bvv("small GmbH", accounts=balanced(accounts))
+        self.assertEqual((contribution, withdrawal), (D("15000.00"), D(0)))
+        self.assertEqual(v["BVV.profitLoss"], v["is.netIncome"])
+
+    def test_a_distribution(self):
+        self.assertEqual(self.bvv("small GmbH")[:2], (D(0), D("15000.00")))
+
+    def test_a_movement_that_cannot_be_classified_is_refused(self):
+        # a capital increase from the company's own funds (0809 up, Gewinnvortrag down): no Einlage, no
+        # distribution, but the books alone cannot tell it from an Einlage plus a distribution
+        accounts = dict(TRADING_GMBH)
+        accounts["0809"] = ("Kapitalerhöhung aus Gesellschaftsmitteln", "P.A.I", "passiva", D("0.00"), D("-5000.00"))
+        accounts["0860"] = ("Gewinnvortrag", "P.A.IV", "passiva", D("-6000.00"), D("-1000.00"))
+        message = self.company_refusal("trading GmbH", accounts=accounts)
+        self.assertIn("capital increase from the company's own funds", message)
+        self.assertIn("equity_movements", message)
+        # the ledger that knows says so, and the year ties
+        contribution, withdrawal, _ = self.bvv("trading GmbH", accounts=accounts,
+                                               movements={"contributions": D(0), "distributions": D(0)})
+        self.assertEqual((contribution, withdrawal), (D(0), D(0)))
+        # what the ledger says must add up to the movement of the equity accounts
+        message = self.company_refusal("trading GmbH", accounts=accounts,
+                                       movements={"contributions": D("100"), "distributions": D(0)})
+        self.assertIn("equity accounts moved by", message)
+
+    def test_reserves_rising_within_the_year_are_refused(self):
+        accounts = dict(TRADING_GMBH)
+        accounts["0860"] = ("Gewinnvortrag", "P.A.IV", "passiva", D("-6000.00"), D("-8000.00"))
+        message = self.company_refusal("trading GmbH", accounts=balanced(accounts))
+        self.assertIn("rose by 2.000,00", message)
+
+    def test_an_equity_account_cleared_in_the_year_still_counts(self):
+        # 0820 closes at zero; without its opening the Betriebsvermögen at the start would be wrong
+        _, _, v = self.bvv("service UG")
+        self.assertEqual(v["BVV.profitLoss.assetsPreviousYear.assets"], D("-400.00"))
+
+
+class LegalFormAndStammdatenTests(GenericFixture):
+    def test_common_spellings_map_to_the_gcd_codes(self):
+        for spelling, code in (("GmbH", "GMBH"), ("gmbh", "GMBH"), ("GMBH", "GMBH"),
+                               ("Gesellschaft mit beschränkter Haftung", "GMBH"), ("gGmbH", "gGMBH"),
+                               ("UG", "UG"), ("UG (haftungsbeschränkt)", "UG"), ("ug  (Haftungsbeschränkt)", "UG"),
+                               ("Unternehmergesellschaft (haftungsbeschraenkt)", "UG"), ("AG", "AG"),
+                               ("Aktiengesellschaft", "AG"), ("SE", "SE"), ("Ltd.", "LTD"), ("REIT-AG", "REIT")):
+            self.assertEqual(ebilanz.legal_form(spelling), code, spelling)
+
+    def test_every_code_is_a_corporation_in_the_gcd_module(self):
+        gcd = ebilanz.ebilanz_taxonomy(2025)[3]
+        for code in ebilanz.LEGAL_FORMS:
+            row = gcd[f"genInfo.company.id.legalStatus.legalStatus.{code}"]
+            self.assertEqual(row["kst"], "1", code)
+
+    def test_an_unknown_or_non_corporate_form_is_refused_with_the_allowed_ones(self):
+        for spelling in ("KG", "GmbH & Co. KG", "Einzelunternehmen", "Verein"):
+            message = self.company_refusal("trading GmbH", stamm=stammdaten("X", spelling))
+            self.assertIn("legal_status", message)
+            self.assertIn("GMBH, gGMBH, UG, AG", message)
+
+    def test_size_class_and_guv_form(self):
+        message = self.company_refusal("small GmbH", stamm=stammdaten("X", "GmbH", size_class="KK",
+                                                                       income_statement="microbilg"))
+        self.assertIn("only for a Kleinstkapitalgesellschaft", message)
+        self.assertIn("size_class", self.company_refusal("small GmbH", stamm=stammdaten("X", "GmbH", size_class="riesig")))
+        self.assertIn("kontennachweis", self.company_refusal("small GmbH", stamm=stammdaten("X", "GmbH", size_class="KK",
+                                                                                              kontennachweis="vielleicht")))
+        # a Kleinstkapitalgesellschaft may file the full GuV
+        accounts = SMALL_GMBH
+        (xml, _, f), _ = self.company("small GmbH", accounts=accounts,
+                                      stamm=stammdaten("X", "GmbH", income_statement="gkv"))
+        self.assertEqual(f["shell"], "gkv")
+        self.assertIn("sizeClass.sizeClass.KstK", xml)
+        self.assertIn("notesMicroBilG", xml)
+
+    def test_a_line_of_the_other_guv_form_is_refused(self):
+        message = self.company_refusal("trading GmbH", stamm=stammdaten("X", "GmbH", size_class="KK"))
+        self.assertIn("does not know", message)
+        self.assertIn("GKV1", message)
+
+
+class MappingTests(GenericFixture):
+    def mapping(self, text, overrides=None):
+        path = self.write("m.csv", "account,element,note\n" + text)
+        return ebilanz.read_mapping(path, self.write("o.csv", "account,element,note\n" + overrides) if overrides else None)
+
+    def test_an_exact_line_beats_a_narrow_range_beats_a_wide_range(self):
+        m = self.mapping("4000-4999,a.wide,\n4900-4999,a.narrow,\n4970,a.exact,\n")
+        self.assertEqual((m["4100"], m["4910"], m["4970"]), ("a.wide", "a.narrow", "a.exact"))
+        self.assertIsNone(m.get("5000"))
+        self.assertIsNone(m.get("49700"))                    # a range covers accounts of its own length only
+
+    def test_overlapping_ranges_and_doubles_are_refused(self):
+        for text in ("4000-4500,a,\n4400-4999,b,\n", "4000-4999,a,\n4000-4999,b,\n", "4970,a,\n4970,b,\n",
+                     "4999-4000,a,\n", "49-4999,a,\n", "abc,a,\n"):
+            with self.assertRaises(SystemExit):
+                self.mapping(text)
+
+    def test_the_company_overrides_win(self):
+        m = self.mapping("2650,a.default,\n2600-2699,a.range,\n", overrides="2650,a.company,\n2600-2649,a.companyrange,\n")
+        self.assertEqual((m["2650"], m["2610"], m["2690"]), ("a.company", "a.companyrange", "a.range"))
+
+    def test_mapping_overrides_from_the_stammdaten(self):
+        override = self.write("overrides.csv", "account,element,note\n"
+                              "2650,is.netIncome.regular.fin.netInterest.income.deposits.AO233a,refund interest\n")
+        stamm = stammdaten("Muster Technik GmbH", "GmbH", size_class="KK", mapping_overrides=str(override))
+        (_, _, f), _ = self.company("small GmbH", stamm=stamm)
+        self.assertEqual(f["accounts_of"]["is.netIncome.regular.fin.netInterest.income.deposits.AO233a"], ["2650"])
+
+    def test_a_deliberately_unmapped_account_is_refused_with_its_reason(self):
+        accounts = dict(TRADING_GMBH)
+        accounts["1800"] = ("Privatentnahmen", "P.A.I", "passiva", D("0"), D("100.00"))
+        message = self.company_refusal("trading GmbH", accounts=balanced(accounts))
+        self.assertIn("deliberately not mapped", message)
+        self.assertIn("a corporation has none", message)
+
+    def test_vorsteuer_follows_its_line(self):
+        (xml, _, f), _ = self.company("trading GmbH")                  # B.II: a receivable
+        self.assertEqual(f["accounts_of"]["bs.ass.currAss.receiv.other.vat"], ["1576"])
+        (_, _, f), _ = self.company("service UG")                       # P.C2: netted against the VAT liability
+        self.assertIn("1576", f["accounts_of"]["bs.eqLiab.liab.other.theroffTax.vat"])
+
+    def test_debit_and_credit_elements(self):
+        accounts = dict(SMALL_GMBH)
+        accounts["8960"] = ("Bestandsveränderungen", "GKV2", "ertrag", D("0"), D("2000.00"))   # a decrease
+        accounts["7050"] = ("Unfertige Erzeugnisse", "B.I", "aktiva", D("10000.00"), D("8000.00"))
+        (_, _, f), _ = self.company("small GmbH", accounts=balanced(accounts))
+        P = "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange"
+        self.assertEqual(f["values"][P + ".decreaseGoodsInProgress"], D("2000.00"))
+        self.assertEqual(f["values"][P], D("-2000.00"))
+
+    def test_every_default_line_is_a_usable_position_in_both_guv_forms(self):
+        mapping = ebilanz.read_mapping()
+        for shell in ebilanz.SHELLS:
+            gaap = ebilanz.ebilanz_taxonomy(2025, shell)[2]
+            children = {g["parent"] for g in gaap.values() if g["parent"]}
+            roots = {"bs.ass", "bs.eqLiab", ebilanz.SHELLS[shell]["root"]}
+            for line in mapping.lines():
+                for element in Mapping_elements(line):
+                    g = gaap[element]
+                    where = f"{shell} {line['key']} {element}"
+                    self.assertEqual(g["abstract"], "false", where)
+                    self.assertTrue(g["parent"], where)                         # it rolls up ...
+                    self.assertIn(([element] + ebilanz.ebilanz_ancestors(gaap, element))[-1], roots, where)
+                    self.assertEqual(g["kst"], "1", where)                      # ... for a corporation
+                    self.assertEqual(g["not_permitted"].strip(), "", where)    # ... in a tax balance sheet
+                    if not element.startswith("bs.eqLiab.equity"):             # equity: its children are the
+                        self.assertNotIn(element, children, where)              # capital-account movements
+                    balance_sheet = line["key"][:1] in "0179" or "3970" <= line["key"][:4] <= "3989"
+                    self.assertEqual(element.startswith("bs."), balance_sheet, where)
+
+
+def Mapping_elements(line):
+    if line["element"] == "-":
+        return []
+    return [e.strip() for alt in line["element"].split(";") for e in alt.split("|")]
+
+
 class ExtractTests(unittest.TestCase):
     def test_the_extracts_name_their_source(self):
-        for name in ("taxonomy-6.8.csv", "gcd-6.8.csv"):
+        for name in ("taxonomy-6.8.csv", "taxonomy-6.8-gkv.csv", "gcd-6.8.csv"):
             first = (HERE / name).read_text(encoding="utf-8").splitlines()[0]
             self.assertTrue(first.startswith("# ") and "XBRL Deutschland" in first and "sha256" in first, name)
 
