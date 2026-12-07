@@ -1,0 +1,43 @@
+account,element,note
+0027,bs.ass.fixAss.intan.concessionBrands.software,EDV-Software: entgeltlich erworbene Software
+0320,bs.ass.fixAss.tan.otherEquipm.passengerCars,"Pkw: Mussfeld ""PKW"" under andere Anlagen, Betriebs- und Geschäftsausstattung"
+0420,bs.ass.fixAss.tan.otherEquipm.office,Büroeinrichtung: Geschäftsausstattung
+0480,bs.ass.fixAss.tan.otherEquipm.gwg,Geringwertige Wirtschaftsgüter
+0485,bs.ass.fixAss.tan.otherEquipm.gwgsammelposten,GWG-Sammelposten
+1200,bs.ass.currAss.cashEquiv.bank,Bank
+1210,bs.ass.currAss.cashEquiv.bank,Bank 1
+0800,bs.eqLiab.equity.subscribed.corp,Gezeichnetes Kapital (Stammkapital einer GmbH/UG)
+0860,bs.eqLiab.equity.retainedEarnings,Gewinnvortrag vor Verwendung
+0868,bs.eqLiab.equity.retainedEarnings,Verlustvortrag vor Verwendung (shown negative)
+0956,bs.eqLiab.accruals.tax.gewst,Gewerbesteuerrückstellung
+0963,bs.eqLiab.accruals.tax.kst,Körperschaftsteuerrückstellung
+0977,bs.eqLiab.accruals.other.other,Rückstellungen für Abschluss und Prüfung: übrige sonstige Rückstellungen
+0730,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern einer GmbH/UG (§ 42 Abs. 3 GmbHG)
+0755,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern
+1571,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 7 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
+1572,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 5 % (2020), netted as above"
+1575,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 16 % (2020), netted as above"
+1576,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 19 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
+1736,bs.eqLiab.liab.other.theroffTax.vat,Verbindlichkeiten aus Steuern und Abgaben (settled Umsatzsteuer of earlier years)
+1771,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 7 %
+1772,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 5 % (2020)
+1775,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 16 % (2020)
+1776,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 19 %
+8400,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Erlöse 19 % USt (Regelsteuersatz)
+2650,is.netIncome.regular.fin.netInterest.income.other,"Sonstige Zinsen und ähnliche Erträge (e.g. Erstattungszinsen § 233a AO, taxable for a corporation); part of ""sonstige Erträge"" in the MicroBilG GuV"
+2700,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,Sonstige Erträge: andere betriebliche / periodenfremde Erträge
+8611,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part with VAT)"
+8614,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part without VAT)"
+4830,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Sachanlagen (planmäßig)
+4832,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Kfz
+4855,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.lowValueAs,Sofortabschreibung GWG
+4380,is.netIncome.regular.operatingTC.otherCost.insurance,"Beiträge: Versicherungsprämien, Gebühren und Beiträge"
+4390,is.netIncome.regular.operatingTC.otherCost.insurance,"Sonstige Abgaben: Gebühren und Beiträge"
+4520,is.netIncome.regular.operatingTC.otherCost.vehicles,Kfz-Versicherungen: Aufwendungen für den Fuhrpark
+4530,is.netIncome.regular.operatingTC.otherCost.vehicles,Laufende Kfz-Betriebskosten: Aufwendungen für den Fuhrpark
+4540,is.netIncome.regular.operatingTC.otherCost.vehicles,Kfz-Reparaturen: Aufwendungen für den Fuhrpark
+4957,is.netIncome.regular.operatingTC.otherCost.legalConsulting,Abschluss- und Prüfungskosten: Rechts- und Beratungskosten
+4970,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Nebenkosten des Geldverkehrs: andere sonstige betriebliche Aufwendungen
+4980,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Sonstiger Betriebsbedarf: andere sonstige betriebliche Aufwendungen
+2281,is.netIncome.tax.gewst,"Gewerbesteuernachzahlungen Vorjahre: Steuern vom Einkommen und vom Ertrag, Gewerbesteuer (alternative: tax.prevPeriodPaid)"
+4510,is.netIncome.otherTaxes.other,Kfz-Steuer: übrige sonstige Steuern
