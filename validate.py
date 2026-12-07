@@ -5,7 +5,8 @@ validate -- check an E-Bilanz XBRL instance as far as is possible without ERiC.
     python3 -I validate.py <E-Bilanz.xbrl> [--taxonomy <dir of the unzipped taxonomy>] [--corporation-only]
 
 Independent of the generator in ebilanz.py: it reads only the instance and the taxonomy extract
-beside it (and, with --taxonomy, the full schema files), and checks
+beside it that belongs to the shell the instance names (taxonomy-<version>.csv for the MicroBilG shell,
+taxonomy-<version>-gkv.csv for the full fiscal shell; with --taxonomy also the full schema files), and checks
 
   1. the XML is well-formed;
   2. every element exists in the taxonomy (the extract; with --taxonomy also the full .xsd files);
@@ -22,9 +23,13 @@ beside it (and, with --taxonomy, the full schema files), and checks
      same extract as the generator: it catches a regression, it does not prove the rule is ERiC's;
   9. Aktiva = Passiva, and the GuV result equals the result in the Bilanz;
  10. ERiC's rules for the Betriebsvermögensvergleich (Jahresdokumentation 6.8): announced whenever
-     a GuV is (170205066); its result equals the GuV result (170405110); the Betriebsvermögen at
-     the year end equals equity less the uncovered deficit (170405114); the deficit shown on both
-     sides is the same (170405164).
+     a GuV is (170205066); its result equals the GuV result (170405110 for the MicroBilG GuV,
+     170405109 for the full GuV); the Betriebsvermögen at the year end equals equity less the
+     uncovered deficit (170405114); the deficit shown on both sides is the same (170405164);
+ 11. the Kontennachweis (detailedInformation.accountBalances, ERiC rules 170195097-170195103): every
+     entry has its four items, none empty, in the duration context; the position is a de-gaap-ci
+     monetary position with a value; the report part Kontensalden (KS) is announced exactly when
+     entries are sent; the entries of a position add up to it.
 
 What it cannot check is ERiC's own plausibility rules (the Finanzverwaltung's checks run inside
 ERiC); eric_send.py validate runs those once ERiC is installed. Exit code 0 = no errors.
@@ -41,6 +46,11 @@ XSI = "{http://www.w3.org/2001/XMLSchema-instance}nil"
 HERE = Path(__file__).resolve().parent          # the taxonomy extracts live beside this script
 NOT_PERMITTED = {"HAOE": {"steuerlich", "handelsrechtlich"}, "AO": {"steuerlich"}, "HGBM": {"handelsrechtlich"}}
 ALWAYS_EXCLUDED = {"Einreichung an Finanzverwaltung"}
+# The shell an instance names -> (the extract beside this script, the root of its GuV).
+SHELLS = {"shell-fiscal-microbilg.xsd": ("taxonomy-{version}.csv", "ismi.netIncome"),
+          "shell-fiscal.xsd": ("taxonomy-{version}-gkv.csv", "is.netIncome")}
+KONTENNACHWEIS = "detailedInformation.accountBalances"
+KN_ITEMS = ["detailedInformation.accountbalances." + n for n in ("positionName", "accountNumber", "accountDescription", "amount")]
 
 
 def read(path):
@@ -77,9 +87,15 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     version = {"2024-04-01": "6.8", "2025-04-01": "6.9"}.get(stamp)
     if version is None:
         return [f"no taxonomy extract for {stamp}"], notes
-    gaap, gcd = read(extract_dir / f"taxonomy-{version}.csv"), read(extract_dir / f"gcd-{version}.csv")
+    refs = [r.get("{http://www.w3.org/1999/xlink}href", "") for r in root.iter("{http://www.xbrl.org/2003/linkbase}schemaRef")]
+    gaap_ref = next((h for h in refs if "/de-gaap-ci-" in h), "")
+    shell = next((k for k in SHELLS if gaap_ref.endswith(f"de-gaap-ci-{stamp}-{k}")), None)
+    if shell is None:
+        return [f"the de-gaap-ci schemaRef {gaap_ref!r} names neither the fiscal MicroBilG nor the full fiscal shell"], notes
+    extract, result_root = SHELLS[shell]
+    gaap, gcd = read(extract_dir / extract.format(version=version)), read(extract_dir / f"gcd-{version}.csv")
     full = schema_names(taxonomy_dir) if taxonomy_dir else None
-    notes.append(f"taxonomy {version} ({stamp})" + (", checked against the full schema files" if full else ""))
+    notes.append(f"taxonomy {version} ({stamp}), {shell}" + (", checked against the full schema files" if full else ""))
 
     contexts = {}
     for c in root.findall(f"{{{XBRLI}}}context"):
@@ -123,9 +139,27 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
             if contexts.get(el.get("contextRef")) != (g["period"] or "duration"):
                 errors.append(f"de-gcd:{name} has the wrong context {el.get('contextRef')}")
 
-    facts, nils, present_gcd = {}, set(), set()
+    facts, nils, present_gcd, kontennachweis = {}, set(), set(), []
     for el in root:
         ns, name = local(el.tag)
+        if ns == gaap_ns and name == KONTENNACHWEIS:
+            kids = [local(k.tag)[1] for k in el]
+            if kids != KN_ITEMS:
+                errors.append(f"de-gaap-ci:{name} holds {kids}, not {KN_ITEMS} in this order")
+                continue
+            texts = [(k.text or "").strip() for k in el]
+            if any(k.get(XSI) == "true" or not t for k, t in zip(el, texts)):
+                errors.append(f"a Kontennachweis entry has an empty item (ERiC 170195097): {texts}")
+                continue
+            if any(contexts.get(k.get("contextRef")) != "duration" for k in el):
+                errors.append(f"a Kontennachweis entry is not in the duration context (ERiC 170195101): {texts}")
+            amount = el[3]
+            if units.get(amount.get("unitRef")) != "iso4217:EUR" or amount.get("decimals") != "2" \
+                    or not re.fullmatch(r"-?\d+\.\d\d", texts[3]):
+                errors.append(f"Kontennachweis amount {texts[3]!r} is not EUR with decimals=2")
+                continue
+            kontennachweis.append((texts[0], texts[1], Decimal(texts[3])))
+            continue
         if ns == gcd_ns:
             check_gcd(el)
             present_gcd |= {local(e.tag)[1] for e in el.iter()}
@@ -205,8 +239,8 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     # 9. the two statements agree
     if facts.get("bs.ass") != facts.get("bs.eqLiab"):
         errors.append(f"Aktiva {facts.get('bs.ass')} != Passiva {facts.get('bs.eqLiab')}")
-    if facts.get("ismi.netIncome") != facts.get("bs.eqLiab.equity.netIncome"):
-        errors.append(f"GuV result {facts.get('ismi.netIncome')} != Bilanz result {facts.get('bs.eqLiab.equity.netIncome')}")
+    if facts.get(result_root) != facts.get("bs.eqLiab.equity.netIncome"):
+        errors.append(f"GuV result {facts.get(result_root)} != Bilanz result {facts.get('bs.eqLiab.equity.netIncome')}")
     # 10. ERiC's Betriebsvermögensvergleich rules
     announced = {local(e.tag)[1].rsplit(".", 1)[1] for e in root.iter()
                  if local(e.tag)[1].startswith("genInfo.report.id.reportElement.reportElements.") and e.get(XSI) != "true"}
@@ -214,9 +248,10 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
         errors.append("a GuV is announced but the Betriebsvermögensvergleich (reportElements.BVV) is not (ERiC 170205066)")
     zero = Decimal(0)
     if "BVV" in announced:
-        result = facts.get("ismi.netIncome", facts.get("is.netIncome"))
+        result = facts.get(result_root)
         if result is not None and facts.get("BVV.profitLoss", zero) != result:
-            errors.append(f"BVV.profitLoss {facts.get('BVV.profitLoss')} != GuV result {result} (ERiC 170405110)")
+            errors.append(f"BVV.profitLoss {facts.get('BVV.profitLoss')} != GuV result {result} "
+                          f"(ERiC {'170405110' if result_root == 'ismi.netIncome' else '170405109'})")
         bv = facts.get("bs.eqLiab.equity", zero) - facts.get("bs.ass.deficitNotCoveredByCapital", zero)
         if facts.get("BVV.profitLoss.assetsCurrentYear", zero) != bv:
             errors.append(f"BVV.profitLoss.assetsCurrentYear {facts.get('BVV.profitLoss.assetsCurrentYear')} != "
@@ -224,8 +259,26 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     shown = facts.get("bs.eqLiab.equity.deficitNotCoveredByCapital")
     if shown and shown != facts.get("bs.ass.deficitNotCoveredByCapital"):
         errors.append("the uncovered deficit differs between Aktiva and Passiva (ERiC 170405164)")
-    notes.append(f"{len(facts)} values, {len(nils)} NIL, {len(present_gcd)} GCD elements; "
-                 f"Bilanzsumme {facts.get('bs.ass')}, result {facts.get('ismi.netIncome')}")
+    # 11. the Kontennachweis
+    by_position = {}
+    for position, account, amount in kontennachweis:
+        prefix, _, name = position.partition(":")
+        if prefix != "de-gaap-ci" or name not in gaap:
+            errors.append(f"Kontennachweis position {position!r} is not a de-gaap-ci position of the taxonomy (ERiC 170195098)")
+        elif gaap[name]["type"] != "xbrli:monetaryItemType":
+            errors.append(f"Kontennachweis position {position} is not monetary (ERiC 170195099)")
+        elif name not in facts:
+            errors.append(f"Kontennachweis position {position} carries no value (ERiC 170195102)")
+        else:
+            by_position[name] = by_position.get(name, zero) + amount
+    for name, amount in by_position.items():
+        if amount != facts[name]:
+            errors.append(f"the Kontennachweis of {name} adds up to {amount}, not {facts[name]}")
+    if bool(kontennachweis) != ("KS" in announced):
+        errors.append("Kontennachweis entries are sent but the report part KS is not announced" if kontennachweis
+                      else "the report part KS (Kontensalden) is announced but no Kontennachweis is sent")
+    notes.append(f"{len(facts)} values, {len(nils)} NIL, {len(present_gcd)} GCD elements, {len(kontennachweis)} "
+                 f"Kontennachweis entries; Bilanzsumme {facts.get('bs.ass')}, result {facts.get(result_root)}")
     return errors, notes
 
 
