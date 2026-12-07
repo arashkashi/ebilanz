@@ -1,4 +1,4 @@
-# GCD-Modul 6.8 (2024-04-01), (c) XBRL Deutschland e.V., published on https://www.esteuer.de/ ; extracted by tools/ebilanz_taxonomy.py from de-gcd-2024-04-01.xsd and de-gcd-2024-04-01-shell.xlsx sha256 47117e4b1e7ad5ddc301de1fdd347546bee537d6631efad9af8ba765a93ef97d
+# GCD-Modul 6.8 (2024-04-01), (c) XBRL Deutschland e.V., published on https://www.esteuer.de/ ; extracted by taxonomy.py from de-gcd-2024-04-01.xsd and de-gcd-2024-04-01-shell.xlsx sha256 47117e4b1e7ad5ddc301de1fdd347546bee537d6631efad9af8ba765a93ef97d
 element,substitution,type,nillable,period,model,children,requirement,kst,label
 genInfo,item,xbrli:stringItemType,true,duration,,,,1,Allgemeine Informationen
 genInfo.doc,item,xbrli:stringItemType,true,duration,,,,1,Dokumentinformation

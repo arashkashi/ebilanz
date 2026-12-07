@@ -2,7 +2,7 @@
 """
 taxonomy -- extract what the E-Bilanz generator needs from the official HGB taxonomy.
 
-    python3 -I taxonomy.py <taxonomy-dir> <shell-fiscal-microbilg.xlsx> <gcd-shell.xlsx> [version]
+    python3 -I taxonomy.py <taxonomy-dir> <shell-fiscal-microbilg.xlsx> <gcd-shell.xlsx> [version] [--full <shell-fiscal.xlsx>]
 
 The taxonomy is published by the Finanzverwaltung on https://www.esteuer.de/ (section
 "Taxonomien"), (c) XBRL Deutschland e.V. For fiscal year 2025 the mandatory version is 6.8
@@ -13,12 +13,17 @@ The taxonomy is published by the Finanzverwaltung on https://www.esteuer.de/ (se
     https://www.esteuer.de/download/taxonomie_20240610/de-gcd-2024-04-01-shell.xlsx
 
 unzip the first two, and pass the folder that holds `xbrl/` plus the two spreadsheets
-(`de-gaap-ci-2024-04-01-shell-fiscal-microbilg.xlsx` from the second zip). The taxonomy files
-themselves are not committed; this script writes two small CSV extracts that are:
+(`de-gaap-ci-2024-04-01-shell-fiscal-microbilg.xlsx` from the second zip), and with --full the
+spreadsheet of the full fiscal shell (`de-gaap-ci-2024-04-01-shell-fiscal.xlsx`, same zip). The
+taxonomy files themselves are not committed; this script writes small CSV extracts that are:
 
     taxonomy-<version>.csv           every position of the Bilanz, of the GuV nach MicroBilG and of the
-                                     steuerlicher Betriebsvermögensvergleich (BVV)
-                                     in the fiscal (steuerliche) view: its calculation parent and
+                                     steuerlicher Betriebsvermögensvergleich (BVV) of the fiscal
+                                     MicroBilG shell (shell-fiscal-microbilg.xsd)
+    taxonomy-<version>-gkv.csv       (--full) the same for the full fiscal shell (shell-fiscal.xsd):
+                                     Bilanz, the full GuV (Gesamt- and Umsatzkostenverfahren) and BVV
+
+                                     each in the fiscal (steuerliche) view: its calculation parent and
                                      weight, balance side, period type, the fiscal requirement
                                      (Mussfeld ...), whether it counts for corporations (KSt),
                                      for which balance sheet it is not permitted, nillable, type,
@@ -44,13 +49,23 @@ LINK = "{http://www.xbrl.org/2003/linkbase}"
 XLINK = "{http://www.w3.org/1999/xlink}"
 XBRLI = "{http://www.xbrl.org/2003/instance}"
 
-PARTS = {"Bilanz": "B", "Gewinn- und Verlustrechnung nach MicroBilG": "GuV",
+PARTS = {"Bilanz": "B", "Gewinn- und Verlustrechnung nach MicroBilG": "GuV", "Gewinn- und Verlustrechnung": "GuV",
          "Steuerlicher Betriebsvermögensvergleich": "BVV"}
 REQUIREMENT = {"Mussfeld": "M", "Mussfeld, Kontennachweis erwünscht": "MK", "Summenmussfeld": "S",
                "Rechnerisch notwendig, soweit vorhanden": "R", "": ""}
-CALCULATION = ("calculation-balanceSheet.xml", "calculation-incomeStatementMicroBilG.xml",
-               "calculation-incomeStatementMicroBilG-subsidiary-classification.xml",
-               "calculation-transfersTaxAssets.xml")
+# The two fiscal shells: the spreadsheet's name, the linkbases whose calculation arcs make the tree, and
+# the extract written. The MicroBilG shell's GuV is the short form of § 275 Abs. 5 HGB (ismi.*) with
+# the detailed is.* positions below it; the full shell's GuV is § 275 Abs. 2/3 HGB (is.*).
+SHELLS = {
+    "microbilg": {"calculation": ("calculation-balanceSheet.xml", "calculation-incomeStatementMicroBilG.xml",
+                                  "calculation-incomeStatementMicroBilG-subsidiary-classification.xml",
+                                  "calculation-transfersTaxAssets.xml"),
+                  "out": "taxonomy-{version}.csv"},
+    "gkv": {"calculation": ("calculation-balanceSheet.xml", "calculation-incomeStatement.xml",
+                            "calculation-transfersTaxAssets.xml"),
+            "out": "taxonomy-{version}-gkv.csv"},
+}
+CALCULATION = SHELLS["microbilg"]["calculation"]
 # From a linkbase that may hold other trees, only the arcs of one report part are taken.
 CALCULATION_ONLY = {"calculation-transfersTaxAssets.xml": "BVV."}
 
@@ -95,9 +110,9 @@ def columns(rows):
     raise SystemExit("no header row with 'name' and 'fiscalRequirement' in the spreadsheet")
 
 
-def calculation_arcs(gaap_dir, prefix):
+def calculation_arcs(gaap_dir, prefix, calculation=CALCULATION):
     parent = {}
-    for name in CALCULATION:
+    for name in calculation:
         root = ET.parse(gaap_dir / f"{prefix}-{name}").getroot()
         for link in root.iter(LINK + "calculationLink"):
             locs = {l.get(XLINK + "label"): l.get(XLINK + "href").split("#")[1].split("_", 1)[1]
@@ -124,21 +139,12 @@ def schema_elements(xsd):
     return out
 
 
-def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None):
-    taxonomy_dir = Path(taxonomy_dir)
-    found = sorted(taxonomy_dir.rglob("de-gaap-ci-*-shell-fiscal-microbilg.xsd"))
-    if not found:
-        raise SystemExit(f"no de-gaap-ci-*-shell-fiscal-microbilg.xsd under {taxonomy_dir}")
-    gaap_dir = found[0].parent
-    prefix = found[0].name.replace("-shell-fiscal-microbilg.xsd", "")
-    stamp = prefix.replace("de-gaap-ci-", "")
-    gcd_dir = gaap_dir.parent / f"de-gcd-{stamp}"
-    out_dir = Path(out_dir or Path(__file__).resolve().parent)
-    out_dir.mkdir(exist_ok=True)
-
+def gaap_extract(gaap_dir, prefix, stamp, xlsx, shell, version, out_dir):
+    """One taxonomy extract: the positions of the Bilanz, the GuV and the BVV of one fiscal shell."""
+    calculation = SHELLS[shell]["calculation"]
     gaap_schema = schema_elements(gaap_dir / f"{prefix}.xsd")
-    parent = calculation_arcs(gaap_dir, prefix)
-    rows = read_sheet(micro_xlsx)
+    parent = calculation_arcs(gaap_dir, prefix, calculation)
+    rows = read_sheet(xlsx)
     col, header = columns(rows)
     get = lambda r, title: (r.get(col[title]) or "").strip()
     out, seen, stack = [], set(), {}
@@ -167,18 +173,37 @@ def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None):
                     "kst": "1" if get(r, "legalFormKSt") == "true" else "", "not_permitted": get(r, "notPermittedFor"),
                     "abstract": s["abstract"], "nillable": s["nillable"], "type": s["type"],
                     "label": get(r, "terse60 de") or get(r, "standard de")})
-    tax_path = out_dir / f"taxonomy-{version}.csv"
+    tax_path = out_dir / SHELLS[shell]["out"].format(version=version)
     with open(tax_path, "w", newline="", encoding="utf-8") as f:
         f.write(f"# HGB-Taxonomie {version} ({stamp}), (c) XBRL Deutschland e.V., published on https://www.esteuer.de/ ; "
-                f"extracted by taxonomy.py from {Path(micro_xlsx).name} sha256 {sha256(micro_xlsx)} "
-                f"and the calculation linkbases {', '.join(CALCULATION)}\n")
+                f"extracted by taxonomy.py from {Path(xlsx).name} sha256 {sha256(xlsx)} "
+                f"and the calculation linkbases {', '.join(calculation)}\n")
         w = csv.DictWriter(f, fieldnames=list(out[0]))
         w.writeheader()
         w.writerows(out)
+    return tax_path
+
+
+def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None, full_xlsx=None):
+    taxonomy_dir = Path(taxonomy_dir)
+    found = sorted(taxonomy_dir.rglob("de-gaap-ci-*-shell-fiscal-microbilg.xsd"))
+    if not found:
+        raise SystemExit(f"no de-gaap-ci-*-shell-fiscal-microbilg.xsd under {taxonomy_dir}")
+    gaap_dir = found[0].parent
+    prefix = found[0].name.replace("-shell-fiscal-microbilg.xsd", "")
+    stamp = prefix.replace("de-gaap-ci-", "")
+    gcd_dir = gaap_dir.parent / f"de-gcd-{stamp}"
+    out_dir = Path(out_dir or Path(__file__).resolve().parent)
+    out_dir.mkdir(exist_ok=True)
+
+    written = [gaap_extract(gaap_dir, prefix, stamp, micro_xlsx, "microbilg", version, out_dir)]
+    if full_xlsx:
+        written.append(gaap_extract(gaap_dir, prefix, stamp, full_xlsx, "gkv", version, out_dir))
 
     gcd_schema = schema_elements(gcd_dir / f"de-gcd-{stamp}.xsd")
     rows = read_sheet(gcd_xlsx)
     col, header = columns(rows)
+    get = lambda r, title: (r.get(col[title]) or "").strip()
     attrs = {}
     for r in rows[header + 1:]:
         name = get(r, "name")
@@ -195,12 +220,18 @@ def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None):
         for name, s in gcd_schema.items():
             req, kst, label = attrs.get(name, ("", "", ""))
             w.writerow([name, s["substitution"], s["type"], s["nillable"], s["period"], s["model"], s["children"], req, kst, label])
-    return tax_path, gcd_path
+    return written + [gcd_path]
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
+    args = sys.argv[1:]
+    full = None
+    if "--full" in args:
+        i = args.index("--full")
+        full = args[i + 1]
+        del args[i:i + 2]
+    if len(args) < 3:
         print(__doc__)
         sys.exit(2)
-    for p in extract(*sys.argv[1:5]):
+    for p in extract(*args[:4], full_xlsx=full):
         print(f"wrote {p}")
