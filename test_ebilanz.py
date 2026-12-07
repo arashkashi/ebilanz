@@ -267,13 +267,18 @@ class BetriebsvermoegensvergleichTests(Fixture):
     def test_a_loss_year_with_an_uncovered_deficit(self):
         self.check(loss_year(), D("-2000.00"), D("-4000.00"), D("-2000.00"))
 
-    def test_an_einlage_booked_to_capital_is_refused(self):
+    def test_an_einlage_booked_to_capital_is_reported_as_one(self):
+        # 0.1.0 refused this year; a capital increase paid in is an Einlage of the BVV.
         accounts = dict(PROFIT_YEAR)
         accounts["0800"] = ("Gezeichnetes Kapital", "P.A.I", "passiva", D("-1000.00"), D("-1500.00"))
         accounts["1200"] = ("Bank", "B.IV", "aktiva", D("1000.00"), D("6699.00"))
-        message = self.refusal(accounts=accounts)
-        self.assertIn("does not tie", message)
-        self.assertIn("BVV.profitLoss: E-Bilanz 3.000,00, Jahresabschluss 2.500,00", message)
+        _, md, f = self.generate(accounts)
+        v = f["values"]
+        self.assertEqual(v["BVV.profitLoss.contribution"], D("500.00"))
+        self.assertNotIn("BVV.profitLoss.withdrawalDistrib", v)
+        self.assertEqual(v["BVV.profitLoss.assetsCurrentYear"] - v["BVV.profitLoss.assetsPreviousYear.assets"]
+                         - v["BVV.profitLoss.contribution"], v["ismi.netIncome"])
+        self.assertIn("Einlagen im Wirtschaftsjahr", md)
 
 
 class PermittedAndMussfeldTests(Fixture):
@@ -419,8 +424,10 @@ class DeterminismAndRoundTripTests(Fixture):
             facts, _, _, _ = parse(xml)
             mapping = ebilanz.read_mapping()
             by_element = defaultdict(Decimal)
-            for a, (_, _, _, _, closing) in accounts.items():
-                element = mapping[a]
+            for a, (_, line, _, _, closing) in accounts.items():
+                anchor = ebilanz.EBILANZ_ANCHOR[line]
+                element = next(e for e in ebilanz.Mapping.candidates(mapping[a], closing)
+                               if e == anchor or anchor in ebilanz.ebilanz_ancestors(self.gaap, e))
                 by_element[element] += closing if self.gaap[element]["balance"] == "debit" else -closing
             for element, amount in by_element.items():
                 self.assertEqual(facts[element], amount, element)
@@ -573,10 +580,11 @@ class ExtractTests(unittest.TestCase):
             self.assertTrue(first.startswith("# ") and "XBRL Deutschland" in first and "sha256" in first, name)
 
     def test_the_skr03_mapping_names_only_taxonomy_positions(self):
-        gaap = ebilanz.ebilanz_taxonomy(2025)[2]
         mapping = ebilanz.read_mapping()
-        self.assertEqual([a for a, e in mapping.items() if e not in gaap], [])
-        self.assertTrue(all(re.fullmatch(r"\d{4}", a) for a in mapping))
+        for shell in ebilanz.SHELLS:
+            gaap = ebilanz.ebilanz_taxonomy(2025, shell)[2]
+            self.assertEqual(sorted(e for e in mapping.elements() if e not in gaap), [], shell)
+        self.assertTrue(all(re.fullmatch(r"\d{4}(-\d{4})?", line["key"]) for line in mapping.lines()))
 
 
 if __name__ == "__main__":

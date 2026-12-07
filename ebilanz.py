@@ -1,6 +1,6 @@
 """
-ebilanz -- the E-Bilanz (§ 5b EStG) of a German Kleinstkapitalgesellschaft as an XBRL instance of the
-HGB taxonomy (Kerntaxonomie, fiscal MicroBilG shell), and a readable Markdown summary of it.
+ebilanz -- the E-Bilanz (§ 5b EStG) of a German Kapitalgesellschaft (GmbH, UG, AG, ...) as an XBRL
+instance of the HGB taxonomy (Kerntaxonomie, fiscal shell), and a readable Markdown summary of it.
 
 The module keeps no books. It is handed a *ledger* object by the bookkeeping program that calls it
 (see README.md, "The interface") and returns text; the caller writes the files.
@@ -9,12 +9,14 @@ The module keeps no books. It is handed a *ledger* object by the bookkeeping pro
     xbrl, md, figures = ebilanz.generate(ledger, 2025, stammdaten_path, preliminary=False)
 
 The figures are the adopted Jahresabschluss's: each account's closing goes to the taxonomy position
-the mapping names (mapping-skr03.csv by default), every total above it is rolled up through the
-taxonomy's own calculation tree (taxonomy-<version>.csv, extracted by taxonomy.py), and the result
-is checked against the ledger's Jahresabschluss totals position by position. The Mussfelder the
-books have no figure for are sent empty (NIL), as the BMF letter of 28.09.2011, Rn. 16, asks. The
-Stammdaten (GCD module) come from the caller's stammdaten CSV. docs.md has the sources; eric_send.py
-takes the file to ERiC (ELSTER's library); validate.py checks it without ERiC.
+the mapping names (mapping-skr03.csv by default, plus the company's own overrides), every total above
+it is rolled up through the taxonomy's own calculation tree (taxonomy-<version>[-gkv].csv, extracted by
+taxonomy.py), and the result is checked against the ledger's Jahresabschluss totals line by line. The
+GuV is the short form of a Kleinstkapitalgesellschaft (MicroBilG shell) or the full GuV nach dem
+Gesamtkostenverfahren (full fiscal shell), as the Stammdaten say. The Mussfelder the books have no
+figure for are sent empty (NIL), as the BMF letter of 28.09.2011, Rn. 16, asks. The Stammdaten (GCD
+module) come from the caller's Stammdaten CSV. docs.md has the sources; eric_send.py takes the file to
+ERiC (ELSTER's library); validate.py checks it without ERiC.
 """
 import csv
 import re
@@ -29,20 +31,58 @@ MAPPING_SKR03 = HERE / "mapping-skr03.csv"
 
 # The version each fiscal year must use (BMF-Schreiben 27.05.2024: 6.8 for years beginning after 31.12.2024).
 EBILANZ_TAXONOMY = {2025: ("6.8", "2024-04-01")}
-# The lines of the Jahresabschluss (Kleinstkapitalgesellschaft, § 266 Abs. 1 S. 4 and § 275 Abs. 5 HGB)
-# the ledger's position() answers with, and where each lives in the taxonomy: every account's element
-# must lie below the anchor of the account's line, so a mapping cannot move a figure between lines.
-EBILANZ_ANCHOR = {
-    "A.I": "bs.ass.fixAss.intan", "A.II": "bs.ass.fixAss.tan",
-    "B.II": "bs.ass.currAss.receiv", "B.IV": "bs.ass.currAss.cashEquiv",
-    "P.A.I": "bs.eqLiab.equity.subscribed", "P.A.IV": "bs.eqLiab.equity.retainedEarnings",
-    "P.B": "bs.eqLiab.accruals", "P.C1": "bs.eqLiab.liab.shareholders", "P.C2": "bs.eqLiab.liab.other",
-    "G1": "ismi.netIncome.netSales", "G2": "ismi.netIncome.otherOpRevenue", "G3": "ismi.netIncome.materialServices",
-    "G4": "ismi.netIncome.staff", "G5": "ismi.netIncome.deprAmort", "G6": "ismi.netIncome.otherCost",
-    "G7": "ismi.netIncome.otherCost", "G8": "ismi.netIncome.tax", "G9": "ismi.netIncome.tax",
+# The two fiscal shells: the extract, the schema the instance names, the root of the GuV and its report part.
+SHELLS = {
+    "microbilg": {"extract": "taxonomy-{version}.csv", "schema": "de-gaap-ci-{stamp}-shell-fiscal-microbilg.xsd",
+                  "root": "ismi.netIncome", "part": "GuVMicroBilG", "title": "GuV nach MicroBilG"},
+    "gkv": {"extract": "taxonomy-{version}-gkv.csv", "schema": "de-gaap-ci-{stamp}-shell-fiscal.xsd",
+            "root": "is.netIncome", "part": "GuV", "title": "GuV nach dem Gesamtkostenverfahren"},
 }
-EBILANZ_ROOTS = ("bs.ass", "bs.eqLiab", "ismi.netIncome")
-# The steuerlicher Betriebsvermögensvergleich: ERiC requires it whenever a GuV is announced (rule 170205066).
+# The lines of the Jahresabschluss the ledger's position() answers with, and where each lives in the
+# taxonomy: every account's element must lie below the anchor of the account's line, so a mapping cannot
+# move a figure between lines. The Bilanz lines (§ 266 HGB) serve both GuV forms; a ledger may use the
+# coarse letters (A, B, P.C) or the finer numerals. P.C1/P.C2 are the short form's split of the
+# liabilities (§ 42 Abs. 3 GmbHG: what is owed to shareholders on its own line).
+BILANZ_ANCHOR = {
+    "A": "bs.ass.fixAss", "A.I": "bs.ass.fixAss.intan", "A.II": "bs.ass.fixAss.tan", "A.III": "bs.ass.fixAss.fin",
+    "B": "bs.ass.currAss", "B.I": "bs.ass.currAss.inventory", "B.II": "bs.ass.currAss.receiv",
+    "B.III": "bs.ass.currAss.securities", "B.IV": "bs.ass.currAss.cashEquiv",
+    "C": "bs.ass.prepaidExp",
+    "P.A": "bs.eqLiab.equity", "P.A.I": "bs.eqLiab.equity.subscribed", "P.A.II": "bs.eqLiab.equity.capRes",
+    "P.A.III": "bs.eqLiab.equity.revenueRes", "P.A.IV": "bs.eqLiab.equity.retainedEarnings",
+    "P.B": "bs.eqLiab.accruals", "P.C": "bs.eqLiab.liab", "P.C1": "bs.eqLiab.liab.shareholders",
+    "P.C2": "bs.eqLiab.liab.other", "P.D": "bs.eqLiab.defIncome",
+}
+# The GuV of a Kleinstkapitalgesellschaft (§ 275 Abs. 5 HGB): G6/G7 (sonstige Aufwendungen, Zinsen) and
+# G8/G9 (Steuern vom Einkommen und vom Ertrag, sonstige Steuern) share one line of the MicroBilG GuV.
+GUV_ANCHOR = {
+    "microbilg": {
+        "G1": "ismi.netIncome.netSales", "G2": "ismi.netIncome.otherOpRevenue", "G3": "ismi.netIncome.materialServices",
+        "G4": "ismi.netIncome.staff", "G5": "ismi.netIncome.deprAmort", "G6": "ismi.netIncome.otherCost",
+        "G7": "ismi.netIncome.otherCost", "G8": "ismi.netIncome.tax", "G9": "ismi.netIncome.tax",
+    },
+    # The GuV nach dem Gesamtkostenverfahren (§ 275 Abs. 2 HGB), numbered as the law numbers it; 15
+    # (Ergebnis nach Steuern) and 17 (Jahresüberschuss) are totals, not lines an account sits on.
+    "gkv": {
+        "GKV1": "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales",
+        "GKV2": "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange",
+        "GKV3": "is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.ownWork",
+        "GKV4": "is.netIncome.regular.operatingTC.otherOpRevenue",
+        "GKV5": "is.netIncome.regular.operatingTC.grossTradingProfit.materialServices",
+        "GKV6": "is.netIncome.regular.operatingTC.staff",
+        "GKV7": "is.netIncome.regular.operatingTC.deprAmort",
+        "GKV8": "is.netIncome.regular.operatingTC.otherCost",
+        "GKV9": "is.netIncome.regular.fin.netParticipation.earnings",
+        "GKV10": "is.netIncome.regular.fin.netParticipation.earningSecurities",
+        "GKV11": "is.netIncome.regular.fin.netInterest.income",
+        "GKV12": "is.netIncome.regular.fin.netParticipation.amortFinanc",
+        "GKV13": "is.netIncome.regular.fin.netInterest.expenses",
+        "GKV14": "is.netIncome.tax",
+        "GKV16": "is.netIncome.otherTaxes",
+    },
+}
+# The 0.1.0 name: the lines of a Kleinstkapitalgesellschaft with the MicroBilG GuV.
+EBILANZ_ANCHOR = {**BILANZ_ANCHOR, **GUV_ANCHOR["microbilg"]}
 EBILANZ_REQUIRED = ("M", "MK", "S")        # Mussfeld, Mussfeld (Kontennachweis erwünscht), Summenmussfeld
 # Positions the declared balance sheet may not carry a value for (the taxonomy's notPermittedFor): an
 # Einheitsbilanz (HAOE) is at once the commercial and the tax balance sheet, so neither kind applies.
@@ -57,9 +97,48 @@ EBILANZ_ONLY_CORPORATION_MUSSFELDER = False
 EBILANZ_STAMMDATEN = ("company_name", "legal_status", "street", "house_no", "zip", "city", "country", "steuernummer",
                       "land", "income_classification", "accounting_standard", "shareholder_name",
                       "shareholder_legal_status", "shareholder_share")
+# The legal forms of a Kapitalgesellschaft this generator serves (GCD module, genInfo.company.id.legalStatus),
+# and the spellings it accepts for each, compared case-insensitively with spaces collapsed. A KGaA is not
+# among them: its general partner's capital account is not modelled.
+LEGAL_FORMS = {
+    "GMBH": ("gmbh", "gesellschaft mit beschränkter haftung", "gesellschaft mit beschraenkter haftung"),
+    "gGMBH": ("ggmbh", "gemeinnützige gmbh", "gemeinnuetzige gmbh",
+              "gemeinnützige gesellschaft mit beschränkter haftung"),
+    "UG": ("ug", "ug (haftungsbeschränkt)", "ug (haftungsbeschraenkt)", "ug haftungsbeschränkt", "ug haftungsbeschraenkt",
+           "unternehmergesellschaft", "unternehmergesellschaft (haftungsbeschränkt)",
+           "unternehmergesellschaft (haftungsbeschraenkt)"),
+    "AG": ("ag", "aktiengesellschaft"),
+    "gAG": ("gag", "gemeinnützige ag", "gemeinnuetzige ag", "gemeinnützige aktiengesellschaft"),
+    "SE": ("se", "societas europaea", "europäische gesellschaft", "europaeische gesellschaft"),
+    "REIT": ("reit", "reit-ag", "reit ag", "reit-se", "reit se"),
+    "LTD": ("ltd", "ltd.", "limited", "private limited company"),
+    "KOG": ("kog", "komplementär-gmbh", "komplementaer-gmbh", "komplementär gmbh", "komplementaer gmbh"),
+    "RHRB": ("rhrb", "rechtsform ausländischen rechts hrb", "rechtsform auslaendischen rechts hrb"),
+}
+SHAREHOLDER_FORMS = ("NPP", "NPB", "PG", "KOER")
+# Size class (§§ 267, 267a HGB) -> (GCD sizeClass, reportedSizeClassBs); spellings case-insensitive.
+SIZE_CLASSES = {
+    "KstK": (("kstk", "kleinst", "kleinstkapitalgesellschaft", "micro"), "Kst"),
+    "KK": (("kk", "klein", "kleine kapitalgesellschaft", "small"), "K"),
+    "MK": (("mk", "mittel", "mittelgroß", "mittelgross", "mittelgroße kapitalgesellschaft", "medium"), "M"),
+    "GK": (("gk", "groß", "gross", "große kapitalgesellschaft", "grosse kapitalgesellschaft", "large"), "G"),
+}
+INCOME_STATEMENTS = {"microbilg": ("microbilg", "micro", "kurz", "guvmicrobilg"),
+                     "gkv": ("gkv", "full", "gesamtkostenverfahren", "guv")}
+YES, NO = ("yes", "ja", "true", "1", "y"), ("no", "nein", "false", "0", "n", "")
+# Equity: what a movement of each kind of account means for the Betriebsvermögensvergleich. Capital
+# (subscribed capital net of the unpaid part, capital reserve, payments for a resolved capital increase)
+# rises by an Einlage and falls by a repayment; what was earned (profit or loss carried forward,
+# revenue reserves) falls by a distribution and cannot rise within the year.
+EQUITY_CAPITAL = ("bs.eqLiab.equity.subscribed", "bs.eqLiab.equity.capRes", "bs.eqLiab.equity.paymForCapitalIncrease",
+                  "bs.eqLiab.equity.capIncreaseContributionsInclPremium")
+EQUITY_EARNED = ("bs.eqLiab.equity.retainedEarnings", "bs.eqLiab.equity.revenueRes", "bs.eqLiab.equity.profitLoss")
+KONTENNACHWEIS = "detailedInformation.accountBalances"
+KONTENNACHWEIS_ITEMS = ("positionName", "accountNumber", "accountDescription", "amount")
 NS = {"xbrli": "http://www.xbrl.org/2003/instance", "link": "http://www.xbrl.org/2003/linkbase",
       "xlink": "http://www.w3.org/1999/xlink", "xsi": "http://www.w3.org/2001/XMLSchema-instance",
       "iso4217": "http://www.xbrl.org/2003/iso4217"}
+ZERO = Decimal(0)
 
 
 def fmt(amount):
@@ -79,17 +158,35 @@ def read_reference_csv(path):
         return list(csv.DictReader(line for line in f if not line.startswith("#")))
 
 
-def ebilanz_taxonomy(year):
+def ebilanz_taxonomy(year, shell="microbilg"):
     if year not in EBILANZ_TAXONOMY:
         raise SystemExit(f"refused: no taxonomy version is set for fiscal year {year} (EBILANZ_TAXONOMY)")
     version, stamp = EBILANZ_TAXONOMY[year]
-    gaap = {r["element"]: r for r in read_reference_csv(HERE / f"taxonomy-{version}.csv")}
+    gaap = {r["element"]: r for r in read_reference_csv(HERE / SHELLS[shell]["extract"].format(version=version))}
     gcd = {r["element"]: r for r in read_reference_csv(HERE / f"gcd-{version}.csv")}
     return version, stamp, gaap, gcd
 
 
+def spelled(value, table, what):
+    """The code whose spellings include `value` (case-insensitive, spaces collapsed), else a refusal listing them."""
+    key = " ".join(value.split()).lower()
+    for code, spellings in table.items():
+        if key == code.lower() or key in spellings:
+            return code
+    raise SystemExit(f"refused: {what} {value!r} is not known; allowed: {', '.join(table)}")
+
+
+def legal_form(value):
+    """The GCD legal-form code of a Kapitalgesellschaft from a common spelling (GmbH -> GMBH, UG (haftungsbeschränkt) -> UG)."""
+    return spelled(value, LEGAL_FORMS, "legal_status")
+
+
 def read_stammdaten(path):
-    """The company's GCD facts: a CSV key,value[,note]. Refuses a missing file or a missing required key."""
+    """
+    The company's GCD facts: a CSV key,value[,note]. Refuses a missing file, a missing required key and
+    an unknown legal form, size class or GuV form. Adds the derived keys: legal_status (the GCD code),
+    size_class, income_statement (microbilg or gkv), kontennachweis (True/False), mapping_overrides (a path or None).
+    """
     path = Path(path)
     if not path.exists():
         raise SystemExit(f"refused: no Stammdaten file {path}")
@@ -101,22 +198,138 @@ def read_stammdaten(path):
     if rows["accounting_standard"] not in EBILANZ_NOT_PERMITTED:
         raise SystemExit(f"refused: accounting_standard {rows['accounting_standard']} is not one of "
                          f"{', '.join(EBILANZ_NOT_PERMITTED)}")
+    rows["legal_status"] = legal_form(rows["legal_status"])
+    rows["shareholder_legal_status"] = spelled(rows["shareholder_legal_status"], {c: () for c in SHAREHOLDER_FORMS},
+                                               "shareholder_legal_status")
+    size = spelled(rows.get("size_class") or "KstK", {k: v[0] for k, v in SIZE_CLASSES.items()}, "size_class")
+    default_guv = "microbilg" if size == "KstK" else "gkv"
+    guv = spelled(rows.get("income_statement") or default_guv, INCOME_STATEMENTS, "income_statement")
+    if guv == "microbilg" and size != "KstK":
+        raise SystemExit(f"refused: the GuV nach MicroBilG (§ 275 Abs. 5 HGB) is only for a Kleinstkapitalgesellschaft, "
+                         f"not size_class {size}; set income_statement to gkv")
+    kn = (rows.get("kontennachweis") or "").lower()
+    if kn not in YES + NO:
+        raise SystemExit(f"refused: kontennachweis {rows.get('kontennachweis')!r} is not yes or no")
+    overrides = rows.get("mapping_overrides") or None
+    rows.update(size_class=size, income_statement=guv, kontennachweis=kn in YES,
+                mapping_overrides=str((path.parent / overrides).resolve()) if overrides else None)
     return rows
 
 
-def read_mapping(path=MAPPING_SKR03):
-    """account -> taxonomy element, from a CSV account,element[,note]."""
-    path = Path(path)
-    if not path.exists():
-        raise SystemExit(f"refused: no mapping file {path}")
-    with path.open(newline="", encoding="utf-8") as f:
-        return {r["account"]: r["element"].strip() for r in csv.DictReader(f)}
+# ---------------------------------------------------------------------------------------------------
+# The chart mapping: account (or a range of accounts) -> taxonomy element
+# ---------------------------------------------------------------------------------------------------
+
+class Mapping:
+    """
+    account -> element, from one or more CSVs `account,element[,note]`. `account` is one account
+    ("4120") or an inclusive range of accounts of the same length ("4100-4199"). The element may be
+
+      X           the position;
+      D|C         D for a debit balance, C for a credit balance (e.g. Bestandsveränderungen);
+      X;Y         alternatives: the first that lies below the account's line in the Jahresabschluss
+                  (e.g. Vorsteuer as a receivable, or netted against the VAT liability);
+      -           deliberately not mapped: an account with a balance is refused, with the note as reason.
+
+    Precedence: a later file (the company's overrides) beats an earlier one; within a file an exact line
+    beats a range and a narrower range beats a wider one. Overlapping ranges that are not nested, and an
+    account or range given twice in one file, are refused when the file is read.
+    """
+
+    def __init__(self, paths):
+        self.layers = []                     # later layers win
+        for path in paths:
+            self.layers.append(self._read(Path(path)))
+
+    @staticmethod
+    def _read(path):
+        if not path.exists():
+            raise SystemExit(f"refused: no mapping file {path}")
+        exact, ranges = {}, []
+        with path.open(newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                key, element = (r["account"] or "").strip(), (r["element"] or "").strip()
+                line = {"element": element, "note": (r.get("note") or "").strip(), "file": path.name, "key": key}
+                m = re.fullmatch(r"(\d+)-(\d+)", key)
+                if m:
+                    lo, hi = m.groups()
+                    if len(lo) != len(hi) or int(lo) > int(hi):
+                        raise SystemExit(f"refused: {path.name}: {key} is not a range of accounts of one length")
+                    ranges.append((lo, hi, line))
+                elif re.fullmatch(r"\d+", key):
+                    if key in exact:
+                        raise SystemExit(f"refused: {path.name} maps {key} twice")
+                    exact[key] = line
+                else:
+                    raise SystemExit(f"refused: {path.name}: {key!r} is not an account or a range of accounts")
+        for i, (lo, hi, _) in enumerate(ranges):
+            for lo2, hi2, _ in ranges[i + 1:]:
+                if len(lo) != len(lo2) or int(hi) < int(lo2) or int(hi2) < int(lo):
+                    continue
+                nested = (int(lo) <= int(lo2) and int(hi2) <= int(hi)) or (int(lo2) <= int(lo) and int(hi) <= int(hi2))
+                if not nested or (lo, hi) == (lo2, hi2):
+                    raise SystemExit(f"refused: {path.name}: the ranges {lo}-{hi} and {lo2}-{hi2} overlap")
+        ranges.sort(key=lambda x: int(x[1]) - int(x[0]))          # narrowest first
+        return exact, ranges, path.name
+
+    def line(self, account):
+        """The mapping line that governs `account`, or None."""
+        for exact, ranges, _ in reversed(self.layers):
+            if account in exact:
+                return exact[account]
+            for lo, hi, line in ranges:
+                if len(account) == len(lo) and account.isdigit() and int(lo) <= int(account) <= int(hi):
+                    return line
+        return None
+
+    def lines(self):
+        for exact, ranges, _ in self.layers:
+            yield from exact.values()
+            yield from (line for _, _, line in ranges)
+
+    @staticmethod
+    def candidates(element, balance):
+        """The elements a line offers for an account whose balance (debit-positive) is `balance`."""
+        if element == "-":
+            return []
+        out = []
+        for alternative in element.split(";"):
+            debit, bar, credit = alternative.strip().partition("|")
+            out.append((credit if bar and balance < 0 else debit).strip())
+        return out
+
+    def elements(self):
+        """Every element any line can name."""
+        return {e.strip() for line in self.lines() if line["element"] != "-"
+                for alt in line["element"].split(";") for e in alt.split("|")}
+
+    def __getitem__(self, account):          # 0.1.0: mapping[account] -> element of a plain line
+        line = self.line(account)
+        if line is None:
+            raise KeyError(account)
+        return line["element"]
+
+    def get(self, account, default=None):
+        line = self.line(account)
+        return default if line is None else line["element"]
+
+
+def read_mapping(path=MAPPING_SKR03, overrides=None):
+    """The mapping (a Mapping) from the default file and, if given, the company's overrides."""
+    return Mapping([path] + ([overrides] if overrides else []))
 
 
 def steuernummer_13(number, land):
-    """The 13-digit ELSTER form of a Steuernummer. Only Berlin's rule is known here: FF/BBB/UUUUP -> 11FF0BBBUUUUP."""
+    """
+    The 13-digit ELSTER form of a Steuernummer. A 13-digit number is taken as it is (any Land); from the
+    form printed on the Bescheid only Berlin's rule is derived here: FF/BBB/UUUUP -> 11FF0BBBUUUUP.
+    """
+    digits = number.replace(" ", "")
+    if re.fullmatch(r"\d{13}", digits):
+        return digits
     if land != "Berlin":
-        raise SystemExit(f"refused: the 13-digit Steuernummer is only derived for Berlin, not {land}")
+        raise SystemExit(f"refused: the 13-digit Steuernummer is only derived for Berlin, not {land}; "
+                         f"give the 13-digit ELSTER form (eric_send.py info confirms it)")
     m = re.fullmatch(r"(\d{2})/(\d{3})/(\d{5})", number)
     if not m:
         raise SystemExit(f"refused: {number} is not a Berlin Steuernummer FF/BBB/UUUUP")
@@ -131,33 +344,103 @@ def ebilanz_ancestors(gaap, element):
     return seen
 
 
+def below(gaap, element, anchor):
+    return element in gaap and (element == anchor or anchor in ebilanz_ancestors(gaap, element))
+
+
+# ---------------------------------------------------------------------------------------------------
+# The figures
+# ---------------------------------------------------------------------------------------------------
+
+def equity_movements(ledger, year, tb, element_of, gaap):
+    """
+    Einlagen and Entnahmen/Ausschüttungen of the year, from the equity accounts' movements (closing less
+    opening, credit-positive), or from ledger.equity_movements(year) if the ledger has it. Refuses a
+    movement it cannot classify.
+    """
+    groups, total = {"capital": ZERO, "earned": ZERO}, ZERO
+    for a, element in element_of.items():
+        r = tb[a]
+        movement = -(r.closing - r.opening)
+        if movement == 0:
+            continue
+        chain = [element] + ebilanz_ancestors(gaap, element)
+        kind = "capital" if any(c in EQUITY_CAPITAL for c in chain) else \
+            "earned" if any(c in EQUITY_EARNED for c in chain) else None
+        if kind is None:
+            raise SystemExit(f"refused: account {a} ({element}) moved by {fmt(movement)} in {year}; the E-Bilanz cannot "
+                             f"say whether that is an Einlage or an Entnahme")
+        groups[kind] += movement
+        total += movement
+    if hasattr(ledger, "equity_movements"):
+        given = ledger.equity_movements(year)
+        contributions, withdrawals = Decimal(given.get("contributions", 0)), Decimal(given.get("distributions", 0))
+        if contributions < 0 or withdrawals < 0 or contributions - withdrawals != total:
+            raise SystemExit(f"refused: ledger.equity_movements gives Einlagen {fmt(contributions)} and Entnahmen "
+                             f"{fmt(withdrawals)}, but the equity accounts moved by {fmt(total)} in {year}")
+        return contributions, withdrawals
+    capital, earned = groups["capital"], groups["earned"]
+    if earned > 0:
+        raise SystemExit(f"refused: the profit or loss carried forward and the reserves rose by {fmt(earned)} in {year}; "
+                         "a transfer within the equity (or last year's result booked during the year) cannot be told "
+                         "from an Einlage: give the ledger an equity_movements(year) method (README.md)")
+    if capital > 0 and earned < 0:
+        raise SystemExit(f"refused: the capital rose by {fmt(capital)} and the profit carried forward or the reserves fell "
+                         f"by {fmt(-earned)} in {year}; a capital increase from the company's own funds cannot be told "
+                         "from an Einlage and a distribution: give the ledger an equity_movements(year) method (README.md)")
+    return max(capital, ZERO), max(-capital, ZERO) + max(-earned, ZERO)
+
+
 def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
     """
     Every value the E-Bilanz carries, rolled up from the ledger through the taxonomy's calculation
     tree, and the Mussfelder without a value (NIL). Refuses an unmapped account, a mapping outside
     its Jahresabschluss line, and any total that differs from the Jahresabschluss.
     """
-    version, stamp, gaap, _ = ebilanz_taxonomy(year)
     stamm = read_stammdaten(stammdaten_path)
+    shell = stamm["income_statement"]
+    version, stamp, gaap, _ = ebilanz_taxonomy(year, shell)
+    root = SHELLS[shell]["root"]
+    anchors = {**BILANZ_ANCHOR, **GUV_ANCHOR[shell]}
     mapping_name = Path(mapping_path).name
-    mapping = read_mapping(mapping_path)
-    for account, element in mapping.items():
-        if element not in gaap:
-            raise SystemExit(f"refused: {mapping_name} maps {account} to {element}, which taxonomy {version} does not have")
+    mapping = read_mapping(mapping_path, stamm["mapping_overrides"])
+    for line in mapping.lines():
+        if line["element"] == "-":
+            continue
+        for element in (e.strip() for alt in line["element"].split(";") for e in alt.split("|")):
+            if element not in gaap:
+                raise SystemExit(f"refused: {line['file']} maps {line['key']} to {element}, which taxonomy {version} "
+                                 f"({SHELLS[shell]['title']}) does not have")
     tb = ledger.trial_balance(year)
     t = ledger.totals(year, tb)
-    own, accounts_of, problems = defaultdict(Decimal), defaultdict(list), []
+    own, accounts_of, problems, equity_of = defaultdict(Decimal), defaultdict(list), [], {}
     for a, r in tb.items():
-        if r.closing == 0:
+        position = ledger.position(a)
+        if r.closing == 0 and not (r.opening != 0 and str(position).startswith("P.A")):
             continue
-        element = mapping.get(a)
-        if element is None:
+        anchor = anchors.get(position)
+        line = mapping.line(a)
+        balance = r.closing if r.closing != 0 else r.opening
+        if line is None:
             problems.append(f"account {a} {ledger.account_name(a)} ({fmt(r.closing)}) has no line in {mapping_name}")
             continue
-        position = ledger.position(a)
-        anchor = EBILANZ_ANCHOR.get(position)
-        if anchor is None or (element != anchor and anchor not in ebilanz_ancestors(gaap, element)):
-            problems.append(f"account {a} is on line {position} of the Jahresabschluss, but {element} is not below {anchor}")
+        if line["element"] == "-":
+            problems.append(f"account {a} {ledger.account_name(a)} ({fmt(r.closing)}) is deliberately not mapped "
+                            f"({line['file']} {line['key']}: {line['note']})")
+            continue
+        if anchor is None:
+            problems.append(f"account {a} is on line {position}, which the {SHELLS[shell]['title']} does not know "
+                            f"(lines: {', '.join(anchors)})")
+            continue
+        options = Mapping.candidates(line["element"], balance)
+        element = next((e for e in options if below(gaap, e, anchor)), None)
+        if element is None:
+            problems.append(f"account {a} is on line {position} of the Jahresabschluss, but {' / '.join(options)} "
+                            f"is not below {anchor}")
+            continue
+        if anchor.startswith("bs.eqLiab.equity") or below(gaap, element, "bs.eqLiab.equity"):
+            equity_of[a] = element
+        if r.closing == 0:
             continue
         g = gaap[element]
         own[element] += r.closing if g["balance"] == "debit" else -r.closing
@@ -187,31 +470,44 @@ def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
             values[name] = sum((w * v for w, v in parts), Decimal(0))
         return values.get(name)
 
-    for root in EBILANZ_ROOTS:
-        total(root)
+    for top in ("bs.ass", "bs.eqLiab", root):
+        total(top)
     # Betriebsvermögensvergleich (BVV): the Betriebsvermögen is the equity less the uncovered deficit
-    # (ERiC rule 170405114), at the end of this year and of the year before; no Einlagen, Entnahmen or
-    # Kapitalanpassung are booked to equity, so they are sent as NIL. Its result is rolled up through the
-    # calculation tree and must equal the GuV result (rule 170405110).
-    # The Betriebsvermögen at the start is the equity the year opened with (the openings of the capital
-    # and the profit or loss carried forward), so the year needs no books of the year before.
-    opening_equity = -sum((r.opening for a, r in ledger.trial_balance(year).items()
-                           if ledger.position(a) in ("P.A.I", "P.A.IV")), Decimal(0))
+    # (ERiC rule 170405114), at the end of this year and of the year before. The Betriebsvermögen at the
+    # start is the equity the year opened with (the openings of the equity accounts, which carry last
+    # year's result), so the year needs no books of the year before. Einlagen and Entnahmen/Ausschüttungen
+    # come from the equity accounts' movements (equity_movements); without any they are sent as NIL, as is
+    # the Kapitalanpassung. The result is rolled up through the calculation tree and must equal the GuV
+    # result (rules 170405109/170405110).
+    opening_equity = -sum((tb[a].opening for a in equity_of), Decimal(0))
+    contributions, withdrawals = equity_movements(ledger, year, tb, equity_of, gaap)
     own["BVV.profitLoss.assetsCurrentYear"] = (values.get("bs.eqLiab.equity") or Decimal(0)) \
         - (values.get("bs.ass.deficitNotCoveredByCapital") or Decimal(0))
     own["BVV.profitLoss.assetsPreviousYear.assets"] = opening_equity
+    if contributions:
+        own["BVV.profitLoss.contribution"] = contributions
+    if withdrawals:
+        own["BVV.profitLoss.withdrawalDistrib"] = withdrawals
     total("BVV.profitLoss")
     stray = [n for n in own if n not in values]
     if stray:
         raise SystemExit(f"refused: {', '.join(stray)} do not roll up into the Bilanz or the GuV")
     # The cross-checks: the E-Bilanz must say what the adopted Jahresabschluss says.
-    expected = {"bs.ass": t["aktiva"], "bs.eqLiab": t["passiva"], "ismi.netIncome": t["result"],
+    expected = {"bs.ass": t["aktiva"], "bs.eqLiab": t["passiva"], root: t["result"],
                 "bs.eqLiab.equity.netIncome": t["result"], "bs.ass.deficitNotCoveredByCapital": t["deficit"],
                 "bs.eqLiab.equity": max(t["equity"], Decimal(0)), "BVV.profitLoss": t["result"],
                 "BVV.profitLoss.assetsCurrentYear": t["equity"]}
-    by_anchor = defaultdict(Decimal)          # G6/G7 and G8/G9 share one line of the MicroBilG GuV
+    unknown = [code for code in t["by_position"] if code not in anchors]
+    if unknown:
+        raise SystemExit(f"refused: the Jahresabschluss has lines {', '.join(unknown)}, which the "
+                         f"{SHELLS[shell]['title']} does not know (lines: {', '.join(anchors)})")
+    used = {anchors[code] for code in t["by_position"]}
+    by_anchor = defaultdict(Decimal)          # a line's anchor holds its own amount and that of every finer line below it
     for code, amount in t["by_position"].items():
-        by_anchor[EBILANZ_ANCHOR[code]] += amount
+        a = anchors[code]
+        for anchor in used:
+            if below(gaap, a, anchor):
+                by_anchor[anchor] += amount
     expected.update(by_anchor)
     mismatches = [f"{name}: E-Bilanz {fmt(values.get(name) or Decimal(0))}, Jahresabschluss {fmt(amount)}"
                   for name, amount in expected.items() if (values.get(name) or Decimal(0)) != amount]
@@ -243,8 +539,17 @@ def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
             if g["nillable"] != "true":
                 raise SystemExit(f"refused: the Mussfeld {name} has no value and may not be sent empty")
             nil.append(name)
+    # The Kontennachweis: one entry per account on the position it was mapped to, its share of the value.
+    kontennachweis = []
+    if stamm["kontennachweis"]:
+        for name, g in gaap.items():
+            for a in accounts_of.get(name, []):
+                closing = tb[a].closing
+                kontennachweis.append((name, a, ledger.account_name(a) or f"Konto {a}",
+                                       closing if g["balance"] == "debit" else -closing))
     return {"version": version, "stamp": stamp, "values": values, "nil": nil, "totals": t, "gaap": gaap,
-            "accounts_of": dict(accounts_of), "tb": tb, "stammdaten": stamm}
+            "accounts_of": dict(accounts_of), "tb": tb, "stammdaten": stamm, "shell": shell, "root": root,
+            "contributions": contributions, "withdrawals": withdrawals, "kontennachweis": kontennachweis}
 
 
 def xml_text(value):
@@ -256,6 +561,7 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
     s = figures["stammdaten"]
     st13 = steuernummer_13(s["steuernummer"], s["land"])
     numerator, _, denominator = s["shareholder_share"].partition("/")
+    micro_guv = figures["shell"] == "microbilg"
 
     def item(name, value):
         if value is None or value == "":
@@ -266,8 +572,8 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
         return [f"<de-gcd:{name}>", *["  " + line for part in inner for line in (part if isinstance(part, list) else [part])],
                 f"</de-gcd:{name}>"]
 
-    included = {"B", "BVV", "GuVMicroBilG"}
-    elements = ["B", "BAL", "BVV", "EB", "EV", "GuV", "GuVMicroBilG", "STU"]
+    included = {"B", "BVV", SHELLS[figures["shell"]]["part"]} | ({"KS"} if figures["kontennachweis"] else set())
+    elements = ["B", "BAL", "BVV", "EB", "EV", "GuV", "GuVMicroBilG", "STU"] + (["KS"] if figures["kontennachweis"] else [])
     lines = [item("genInfo.doc.id.generationDate", today.isoformat())]
     lines += tup("genInfo.report.id.reportType", item("genInfo.report.id.reportType.reportType.JA", ""))
     lines += tup("genInfo.report.id.reportStatus", item(f"genInfo.report.id.reportStatus.reportStatus.{status}", ""))
@@ -276,8 +582,9 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
     lines += tup("genInfo.report.id.revisionStatus", item("genInfo.report.id.revisionStatus.revisionStatus.E", ""))
     lines += tup("genInfo.report.id.reportElement",
                  *[item(f"genInfo.report.id.reportElement.reportElements.{e}", "" if e in included else None) for e in elements])
-    lines += tup("genInfo.report.id.reportElement.allocation.notesMicroBilG",
-                 item("genInfo.report.id.reportElement.allocation.notesMicroBilG.toBalance", ""))
+    if s["size_class"] == "KstK":           # a Kleinstkapitalgesellschaft's notes stand under its balance sheet
+        lines += tup("genInfo.report.id.reportElement.allocation.notesMicroBilG",
+                     item("genInfo.report.id.reportElement.allocation.notesMicroBilG.toBalance", ""))
     lines += tup("genInfo.report.id.statementType", item("genInfo.report.id.statementType.statementType.E", ""))
     lines.append(item("genInfo.report.id.incomeStatementendswithBalProfit", "false"))
     lines += tup("genInfo.report.id.accountingStandard",
@@ -310,9 +617,11 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
                  item("genInfo.company.id.idNo.type.companyId.STID", None),
                  item("genInfo.company.id.idNo.type.companyId.STWID", None),
                  item("genInfo.company.id.idNo.type.companyId.BF4", st13[:4]))
-    lines += tup("genInfo.company.id.sizeClass", item("genInfo.company.id.sizeClass.sizeClass.KstK", ""))
-    lines += tup("genInfo.company.id.reportedSizeClassBs", item("genInfo.company.id.reportedSizeClassBs.Kst", ""))
-    lines += tup("genInfo.company.id.reportedSizeClassIs", item("genInfo.company.id.reportedSizeClassIs.Kst", ""))
+    size, bs_scope = s["size_class"], SIZE_CLASSES[s["size_class"]][1]
+    is_scope = "Kst" if micro_guv else ("G" if size == "GK" else "M")
+    lines += tup("genInfo.company.id.sizeClass", item(f"genInfo.company.id.sizeClass.sizeClass.{size}", ""))
+    lines += tup("genInfo.company.id.reportedSizeClassBs", item(f"genInfo.company.id.reportedSizeClassBs.{bs_scope}", ""))
+    lines += tup("genInfo.company.id.reportedSizeClassIs", item(f"genInfo.company.id.reportedSizeClassIs.{is_scope}", ""))
     lines.append(item("genInfo.company.id.business", s.get("business") or None))
     lines += tup("genInfo.company.id.incomeClassification", item(f"genInfo.company.id.incomeClassification.{s['income_classification']}", ""))
     lines += tup("genInfo.company.id.entityWithTaxablePurposeBusiness", item("genInfo.company.id.entityWithTaxablePurposeBusiness.normal", None))
@@ -350,13 +659,14 @@ def ebilanz_instance(ledger, year, stammdaten_path, preliminary=False, today=Non
     unknown = sorted({n for n in re.findall(r"<de-gcd:([\w.]+)", "\n".join(gcd_lines)) if n not in gcd})
     if unknown:
         raise SystemExit(f"refused: the GCD module {figures['version']} has no element {', '.join(unknown)}")
+    schema = SHELLS[figures["shell"]]["schema"].format(stamp=stamp)
     entity = f'<xbrli:entity><xbrli:identifier scheme="http://www.rzf-nrw.de/Steuernummer">{st13}</xbrli:identifier></xbrli:entity>'
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<xbrli:xbrl ' + " ".join(f'xmlns:{k}="{v}"' for k, v in NS.items())
            + f' xmlns:de-gcd="http://www.xbrl.de/taxonomies/de-gcd-{stamp}"'
            + f' xmlns:de-gaap-ci="http://www.xbrl.de/taxonomies/de-gaap-ci-{stamp}">',
            f'  <link:schemaRef xlink:type="simple" xlink:href="http://www.xbrl.de/taxonomies/de-gcd-{stamp}/de-gcd-{stamp}-shell.xsd"/>',
-           f'  <link:schemaRef xlink:type="simple" xlink:href="http://www.xbrl.de/taxonomies/de-gaap-ci-{stamp}/de-gaap-ci-{stamp}-shell-fiscal-microbilg.xsd"/>',
+           f'  <link:schemaRef xlink:type="simple" xlink:href="http://www.xbrl.de/taxonomies/de-gaap-ci-{stamp}/{schema}"/>',
            f'  <xbrli:context id="D">{entity}<xbrli:period><xbrli:startDate>{year}-01-01</xbrli:startDate>'
            f'<xbrli:endDate>{year}-12-31</xbrli:endDate></xbrli:period></xbrli:context>',
            f'  <xbrli:context id="I">{entity}<xbrli:period><xbrli:instant>{year}-12-31</xbrli:instant></xbrli:period></xbrli:context>',
@@ -369,6 +679,16 @@ def ebilanz_instance(ledger, year, stammdaten_path, preliminary=False, today=Non
                        f'{ebilanz_amount(figures["values"][name])}</de-gaap-ci:{name}>')
         elif name in figures["nil"]:
             out.append(f'  <de-gaap-ci:{name} xsi:nil="true" contextRef="{context}" unitRef="EUR"/>')
+    # The Kontennachweis (ERiC's 6.8 example HandelsbilanzGastronom_PersG.xml): every item in the duration
+    # context, the position as a QName with the de-gaap-ci prefix (ERiC rule 170195098).
+    for name, account, description, amount in figures["kontennachweis"]:
+        p = "detailedInformation.accountbalances"
+        out += [f"  <de-gaap-ci:{KONTENNACHWEIS}>",
+                f'    <de-gaap-ci:{p}.positionName contextRef="D">de-gaap-ci:{name}</de-gaap-ci:{p}.positionName>',
+                f'    <de-gaap-ci:{p}.accountNumber contextRef="D">{xml_text(account)}</de-gaap-ci:{p}.accountNumber>',
+                f'    <de-gaap-ci:{p}.accountDescription contextRef="D">{xml_text(description)}</de-gaap-ci:{p}.accountDescription>',
+                f'    <de-gaap-ci:{p}.amount contextRef="D" unitRef="EUR" decimals="2">{ebilanz_amount(amount)}</de-gaap-ci:{p}.amount>',
+                f"  </de-gaap-ci:{KONTENNACHWEIS}>"]
     out.append("</xbrli:xbrl>")
     figures.update(status=status, approved_on=approved_on, st13=st13)
     return "\n".join(out) + "\n", figures
@@ -377,48 +697,70 @@ def ebilanz_instance(ledger, year, stammdaten_path, preliminary=False, today=Non
 def ebilanz_document(year, figures):
     """What the E-Bilanz says, readable: every position with a value, and the Mussfelder sent empty."""
     gaap, values, s = figures["gaap"], figures["values"], figures["stammdaten"]
-    t = figures["totals"]
+    t, root, micro_guv = figures["totals"], figures["root"], figures["shell"] == "microbilg"
     status = "endgültig, Jahresabschluss festgestellt am " + figures["approved_on"].strftime("%d.%m.%Y") \
         if figures["status"] == "E" else "vorläufig (nicht zur Übermittlung)"
+    view = "steuerliche Sicht nach MicroBilG" if micro_guv else "steuerliche Sicht, GuV nach dem Gesamtkostenverfahren"
+    parts = "Bilanz, GuV nach MicroBilG, steuerlicher Betriebsvermögensvergleich" if micro_guv \
+        else "Bilanz, GuV (Gesamtkostenverfahren), steuerlicher Betriebsvermögensvergleich"
+    if figures["kontennachweis"]:
+        parts += ", Kontensalden (Kontennachweis)"
     out = [f"# E-Bilanz {year} — Inhalt der Übermittlung", "",
            f"{s['company_name']} · Steuernummer {s['steuernummer']} (ELSTER: {figures['st13']}) · "
            f"Wirtschaftsjahr 01.01.–31.12.{year} · HGB-Taxonomie {figures['version']} ({figures['stamp']}), "
-           f"Kerntaxonomie, steuerliche Sicht nach MicroBilG · Bilanzierungsstandard {s['accounting_standard']} · "
-           f"Berichtsbestandteile: Bilanz, GuV nach MicroBilG, steuerlicher Betriebsvermögensvergleich · Status: {status}.", "",
+           f"Kerntaxonomie, {view} · Bilanzierungsstandard {s['accounting_standard']} · "
+           f"Berichtsbestandteile: {parts} · Status: {status}.", "",
            f"Datei: `E-Bilanz-{year}.xbrl` (XBRL-Instanz). Die Werte stammen aus dem Hauptbuch; jede Summe ist über den "
            "Rechenbaum der Taxonomie gebildet und gegen den Jahresabschluss geprüft.", ""]
-    for part, title in (("B", f"Bilanz zum 31.12.{year}"), ("GuV", f"Gewinn- und Verlustrechnung {year} (MicroBilG)"),
+    guv_title = f"Gewinn- und Verlustrechnung {year} (MicroBilG)" if micro_guv \
+        else f"Gewinn- und Verlustrechnung {year} (Gesamtkostenverfahren)"
+    for part, title in (("B", f"Bilanz zum 31.12.{year}"), ("GuV", guv_title),
                         ("BVV", f"Steuerlicher Betriebsvermögensvergleich {year}")):
         out += [f"## {title}", "", "| Position | Taxonomie-Element | Konten | Wert |", "|---|---|---|---:|"]
         for name, g in gaap.items():
             if g["part"] == part and name in values:
                 depth = len(ebilanz_ancestors(gaap, name))
-                label = ("\u2003" * depth) + g["label"].replace("|", "/")      # em spaces: Markdown keeps them
+                label = (" " * depth) + g["label"].replace("|", "/")      # em spaces: Markdown keeps them
                 label = f"**{label}**" if depth == 0 else label
                 accounts = ", ".join(figures["accounts_of"].get(name, []))
                 out.append(f"| {label} | `{name}` | {accounts} | {fmt(values[name])} |")
         out.append("")
     out += ["## Abgleich mit dem Jahresabschluss", "",
             f"- Summe Aktiva = Summe Passiva = {fmt(values['bs.ass'])} (Bilanzsumme laut Jahresabschluss {fmt(t['aktiva'])}).",
-            f"- Jahresergebnis der GuV {fmt(values['ismi.netIncome'])} = Jahresergebnis in der Bilanz "
+            f"- Jahresergebnis der GuV {fmt(values[root])} = Jahresergebnis in der Bilanz "
             f"{fmt(values['bs.eqLiab.equity.netIncome'])} = Ergebnis des Betriebsvermögensvergleichs "
             f"{fmt(values['BVV.profitLoss'])}.",
             f"- Betriebsvermögen = Eigenkapital abzüglich des nicht gedeckten Fehlbetrags: "
             f"{fmt(values['BVV.profitLoss.assetsCurrentYear'])} am 31.12.{year}, "
-            f"{fmt(values['BVV.profitLoss.assetsPreviousYear.assets'])} am 31.12.{year - 1}.",
-            "- Jede Zeile des Jahresabschlusses ist gleich der Taxonomie-Position, unter der ihre Konten liegen.",
-            "- Steuerbilanz = Handelsbilanz (Einheitsbilanz): keine Überleitungsrechnung.", "",
+            f"{fmt(values['BVV.profitLoss.assetsPreviousYear.assets'])} am 31.12.{year - 1}."]
+    if figures["contributions"]:
+        out.append(f"- Einlagen im Wirtschaftsjahr (Zunahme von gezeichnetem Kapital und Kapitalrücklage): "
+                   f"{fmt(figures['contributions'])}.")
+    if figures["withdrawals"]:
+        out.append(f"- Entnahmen / Ausschüttungen im Wirtschaftsjahr (Abnahme von Kapital, Vortrag oder Rücklagen): "
+                   f"{fmt(figures['withdrawals'])}.")
+    out += ["- Jede Zeile des Jahresabschlusses ist gleich der Taxonomie-Position, unter der ihre Konten liegen.",
+            "- Steuerbilanz = Handelsbilanz (Einheitsbilanz): keine Überleitungsrechnung." if s["accounting_standard"] == "HAOE"
+            else f"- Bilanzierungsstandard {s['accounting_standard']}.", "",
             f"## Mussfelder ohne Wert ({len(figures['nil'])}, als NIL übermittelt)", "",
             "Diese Pflichtpositionen kommen in den Büchern nicht vor; sie werden ohne Wert übermittelt "
             "(BMF-Schreiben vom 28.09.2011, Rn. 16).", ""]
     for part, title in (("B", "Bilanz"), ("GuV", "GuV"), ("BVV", "Betriebsvermögensvergleich")):
         names = [n for n in figures["nil"] if gaap[n]["part"] == part]
         out += [f"**{title}** ({len(names)}): " + ", ".join(f"`{n}`" for n in names), ""]
+    if figures["kontennachweis"]:
+        out += [f"## Kontennachweis ({len(figures['kontennachweis'])} Konten)", "",
+                "| Taxonomie-Element | Konto | Bezeichnung | Betrag |", "|---|---|---|---:|"]
+        out += [f"| `{name}` | {a} | {d.replace('|', '/')} | {fmt(amount)} |" for name, a, d, amount in figures["kontennachweis"]]
+        out.append("")
     out += ["## Stammdaten (GCD)", "", "| Feld | Wert |", "|---|---|"]
     for key in ("company_name", "legal_status", "street", "house_no", "zip", "city", "country", "steuernummer",
                 "register_number", "ust_idnr", "business", "income_classification", "accounting_standard",
                 "shareholder_name", "shareholder_legal_status", "shareholder_share", "shareholder_taxnumber", "shareholder_taxid"):
         out.append(f"| {key} | {s.get(key) or '(leer, NIL)'} |")
+    if not (micro_guv and s["size_class"] == "KstK"):
+        out.append(f"| size_class | {s['size_class']} |")
+        out.append(f"| income_statement | {s['income_statement']} |")
     return "\n".join(out) + "\n"
 
 
