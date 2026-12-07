@@ -1,0 +1,4 @@
+__pycache__/
+.DS_Store
+# downloaded taxonomy and ERiC files (see docs.md): never in git
+.vendor/
