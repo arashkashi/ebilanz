@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""
+validate -- check an E-Bilanz XBRL instance as far as is possible without ERiC.
+
+    python3 -I validate.py <E-Bilanz.xbrl> [--taxonomy <dir of the unzipped taxonomy>] [--corporation-only]
+
+Independent of the generator in ebilanz.py: it reads only the instance and the taxonomy extract
+beside it (and, with --taxonomy, the full schema files), and checks
+
+  1. the XML is well-formed;
+  2. every element exists in the taxonomy (the extract; with --taxonomy also the full .xsd files);
+  3. GCD tuples hold only what their schema allows, sequences in schema order;
+  4. xsi:nil only on nillable elements;
+  5. each fact's context has the element's period type (instant for the Bilanz, duration otherwise);
+  6. monetary facts carry unitRef EUR, decimals="2" and a plain amount with two decimals;
+  7. every calculation in the taxonomy foots: a reported total equals the weighted sum of its
+     reported parts;
+  8. every Mussfeld / Summenmussfeld of the report parts is present (with a value or NIL), as in
+     ERiC's own 6.8 example of a GmbH (with --corporation-only: only those for a corporation and
+     permitted in the declared balance sheet); no value on a position the declared Bilanzierungs-
+     standard does not permit; and the GCD Mussfelder are present. This applies the same rule to the
+     same extract as the generator: it catches a regression, it does not prove the rule is ERiC's;
+  9. Aktiva = Passiva, and the GuV result equals the result in the Bilanz;
+ 10. ERiC's rules for the Betriebsvermögensvergleich (Jahresdokumentation 6.8): announced whenever
+     a GuV is (170205066); its result equals the GuV result (170405110); the Betriebsvermögen at
+     the year end equals equity less the uncovered deficit (170405114); the deficit shown on both
+     sides is the same (170405164).
+
+What it cannot check is ERiC's own plausibility rules (the Finanzverwaltung's checks run inside
+ERiC); eric_send.py validate runs those once ERiC is installed. Exit code 0 = no errors.
+"""
+import csv
+import re
+import sys
+import xml.etree.ElementTree as ET
+from decimal import Decimal
+from pathlib import Path
+
+XBRLI = "http://www.xbrl.org/2003/instance"
+XSI = "{http://www.w3.org/2001/XMLSchema-instance}nil"
+HERE = Path(__file__).resolve().parent          # the taxonomy extracts live beside this script
+NOT_PERMITTED = {"HAOE": {"steuerlich", "handelsrechtlich"}, "AO": {"steuerlich"}, "HGBM": {"handelsrechtlich"}}
+ALWAYS_EXCLUDED = {"Einreichung an Finanzverwaltung"}
+
+
+def read(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return {r["element"]: r for r in csv.DictReader(line for line in f if not line.startswith("#"))}
+
+
+def local(tag):
+    ns, _, name = tag[1:].partition("}")
+    return ns, name
+
+
+def schema_names(taxonomy_dir):
+    names = set()
+    for xsd in Path(taxonomy_dir).rglob("*.xsd"):
+        if "de-gaap-ci" in xsd.name or "de-gcd" in xsd.name:
+            names |= set(re.findall(r'<xs:element\s+name="([^"]+)"', xsd.read_text(encoding="utf-8")))
+    return names
+
+
+def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
+    errors, notes = [], []
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as e:
+        return [f"not well-formed XML: {e}"], notes
+    if local(root.tag) != (XBRLI, "xbrl"):
+        return [f"the root is {root.tag}, not xbrli:xbrl"], notes
+    gaap_ns = next((ns for ns in {local(e.tag)[0] for e in root.iter()} if "/de-gaap-ci-" in ns), None)
+    gcd_ns = next((ns for ns in {local(e.tag)[0] for e in root.iter()} if "/de-gcd-" in ns), None)
+    if not gaap_ns or not gcd_ns:
+        return ["the instance has no de-gaap-ci or no de-gcd facts"], notes
+    stamp = gaap_ns.rsplit("de-gaap-ci-", 1)[1]
+    version = {"2024-04-01": "6.8", "2025-04-01": "6.9"}.get(stamp)
+    if version is None:
+        return [f"no taxonomy extract for {stamp}"], notes
+    gaap, gcd = read(extract_dir / f"taxonomy-{version}.csv"), read(extract_dir / f"gcd-{version}.csv")
+    full = schema_names(taxonomy_dir) if taxonomy_dir else None
+    notes.append(f"taxonomy {version} ({stamp})" + (", checked against the full schema files" if full else ""))
+
+    contexts = {}
+    for c in root.findall(f"{{{XBRLI}}}context"):
+        period = c.find(f"{{{XBRLI}}}period")
+        contexts[c.get("id")] = "instant" if period.find(f"{{{XBRLI}}}instant") is not None else "duration"
+    units = {u.get("id"): "".join(m.text or "" for m in u.iter(f"{{{XBRLI}}}measure")) for u in root.findall(f"{{{XBRLI}}}unit")}
+
+    # GCD: names, tuple content, nil, contexts
+    heads = {}
+    for name, g in gcd.items():
+        heads.setdefault(g["substitution"], set()).add(name)
+
+    def check_gcd(el):
+        _, name = local(el.tag)
+        g = gcd.get(name)
+        if g is None:
+            errors.append(f"de-gcd:{name} is not in the GCD module {version}")
+            return
+        if full is not None and name not in full:
+            errors.append(f"de-gcd:{name} is not in the schema files")
+        kids = [local(k.tag)[1] for k in el]
+        if g["substitution"] == "tuple":
+            allowed = g["children"].split()
+            expanded = {a: {a} | heads.get(a, set()) for a in allowed}
+            positions = []
+            for k in kids:
+                where = [i for i, a in enumerate(allowed) if k in expanded[a]]
+                if not where:
+                    errors.append(f"de-gcd:{name} may not contain {k}")
+                else:
+                    positions.append(where[0])
+            if g["model"] == "sequence" and positions != sorted(positions):
+                errors.append(f"de-gcd:{name}: children out of the schema's sequence")
+            for k in el:
+                check_gcd(k)
+        else:
+            if kids:
+                errors.append(f"de-gcd:{name} is an item but has children")
+            if el.get(XSI) == "true" and g["nillable"] != "true":
+                errors.append(f"de-gcd:{name} is nil but not nillable")
+            if contexts.get(el.get("contextRef")) != (g["period"] or "duration"):
+                errors.append(f"de-gcd:{name} has the wrong context {el.get('contextRef')}")
+
+    facts, nils, present_gcd = {}, set(), set()
+    for el in root:
+        ns, name = local(el.tag)
+        if ns == gcd_ns:
+            check_gcd(el)
+            present_gcd |= {local(e.tag)[1] for e in el.iter()}
+        elif ns == gaap_ns:
+            g = gaap.get(name)
+            if g is None:
+                errors.append(f"de-gaap-ci:{name} is not a position of the Bilanz, the GuV nach MicroBilG or the BVV in {version}")
+                continue
+            if full is not None and name not in full:
+                errors.append(f"de-gaap-ci:{name} is not in the schema files")
+            if name in facts or name in nils:
+                errors.append(f"de-gaap-ci:{name} is reported twice")
+            if contexts.get(el.get("contextRef")) != g["period"]:
+                errors.append(f"de-gaap-ci:{name} ({g['period']}) has context {el.get('contextRef')}")
+            if g["type"] == "xbrli:monetaryItemType" and units.get(el.get("unitRef")) != "iso4217:EUR":
+                errors.append(f"de-gaap-ci:{name} is not in EUR")
+            if el.get(XSI) == "true":
+                if g["nillable"] != "true":
+                    errors.append(f"de-gaap-ci:{name} is nil but not nillable")
+                nils.add(name)
+            else:
+                if el.get("decimals") != "2" or not re.fullmatch(r"-?\d+\.\d\d", (el.text or "").strip()):
+                    errors.append(f"de-gaap-ci:{name}: {el.text!r} is not an amount with decimals=2")
+                    continue
+                facts[name] = Decimal(el.text.strip())
+        elif (ns, name) not in {(XBRLI, "context"), (XBRLI, "unit"), ("http://www.xbrl.org/2003/linkbase", "schemaRef")}:
+            errors.append(f"unexpected element {el.tag}")
+
+    # 7. calculations
+    children = {}
+    for name, g in gaap.items():
+        if g["parent"]:
+            children.setdefault(g["parent"], []).append((name, int(g["weight"])))
+    for parent, kids in children.items():
+        reported = [(k, w) for k, w in kids if k in facts]
+        if parent in facts and reported:
+            total = sum(w * facts[k] for k, w in reported)
+            if total != facts[parent]:
+                errors.append(f"{parent} = {facts[parent]}, but its parts sum to {total}")
+        elif reported and parent not in facts:
+            errors.append(f"{parent} is missing, though parts of it are reported")
+
+    # 8. Mussfelder
+    standard = next((n.rsplit(".", 1)[1] for n in present_gcd if n.startswith("genInfo.report.id.accountingStandard.accountingStandard.")), None)
+    if standard not in NOT_PERMITTED:
+        errors.append(f"accounting standard {standard} not understood")
+        standard = "HAOE"
+    excluded = ALWAYS_EXCLUDED | (NOT_PERMITTED[standard] if corporation_only else set())
+
+    def relevant(name):
+        g = gaap.get(name)
+        return g is None or ((g["kst"] == "1" or not corporation_only) and not ({x.strip() for x in g["not_permitted"].split(",")} & excluded))
+
+    def permitted(name):
+        g = gaap.get(name)
+        return g is None or not ({x.strip() for x in g["not_permitted"].split(",")} & NOT_PERMITTED[standard])
+
+    def chain(name):
+        out, g = [], gaap[name]
+        if not g["parent"]:
+            return [g["pres_parent"]] if g["pres_parent"] else []
+        while gaap[name]["parent"]:
+            name = gaap[name]["parent"]
+            out.append(name)
+        return out
+
+    missing = [n for n, g in gaap.items() if g["requirement"] in ("M", "MK", "S") and g["abstract"] != "true"
+               and relevant(n) and all(relevant(a) for a in chain(n)) and n not in facts and n not in nils]
+    errors += [f"Mussfeld {n} is missing" for n in missing]
+    choice_members = {n for head, members in heads.items() if head.endswith(".head") for n in members}
+    gcd_missing = [n for n, g in gcd.items() if g["requirement"] == "M" and g["kst"] == "1" and n not in choice_members
+                   and n not in present_gcd]
+    errors += [f"GCD Mussfeld {n} is missing" for n in gcd_missing]
+    not_allowed = [n for n in facts if not permitted(n) or (corporation_only and not relevant(n))]
+    errors += [f"{n} carries a value but is not for a corporation / not permitted in a {standard} balance sheet" for n in not_allowed]
+
+    # 9. the two statements agree
+    if facts.get("bs.ass") != facts.get("bs.eqLiab"):
+        errors.append(f"Aktiva {facts.get('bs.ass')} != Passiva {facts.get('bs.eqLiab')}")
+    if facts.get("ismi.netIncome") != facts.get("bs.eqLiab.equity.netIncome"):
+        errors.append(f"GuV result {facts.get('ismi.netIncome')} != Bilanz result {facts.get('bs.eqLiab.equity.netIncome')}")
+    # 10. ERiC's Betriebsvermögensvergleich rules
+    announced = {local(e.tag)[1].rsplit(".", 1)[1] for e in root.iter()
+                 if local(e.tag)[1].startswith("genInfo.report.id.reportElement.reportElements.") and e.get(XSI) != "true"}
+    if announced & {"GuV", "GuVMicroBilG"} and "BVV" not in announced:
+        errors.append("a GuV is announced but the Betriebsvermögensvergleich (reportElements.BVV) is not (ERiC 170205066)")
+    zero = Decimal(0)
+    if "BVV" in announced:
+        result = facts.get("ismi.netIncome", facts.get("is.netIncome"))
+        if result is not None and facts.get("BVV.profitLoss", zero) != result:
+            errors.append(f"BVV.profitLoss {facts.get('BVV.profitLoss')} != GuV result {result} (ERiC 170405110)")
+        bv = facts.get("bs.eqLiab.equity", zero) - facts.get("bs.ass.deficitNotCoveredByCapital", zero)
+        if facts.get("BVV.profitLoss.assetsCurrentYear", zero) != bv:
+            errors.append(f"BVV.profitLoss.assetsCurrentYear {facts.get('BVV.profitLoss.assetsCurrentYear')} != "
+                          f"equity less uncovered deficit {bv} (ERiC 170405114)")
+    shown = facts.get("bs.eqLiab.equity.deficitNotCoveredByCapital")
+    if shown and shown != facts.get("bs.ass.deficitNotCoveredByCapital"):
+        errors.append("the uncovered deficit differs between Aktiva and Passiva (ERiC 170405164)")
+    notes.append(f"{len(facts)} values, {len(nils)} NIL, {len(present_gcd)} GCD elements; "
+                 f"Bilanzsumme {facts.get('bs.ass')}, result {facts.get('ismi.netIncome')}")
+    return errors, notes
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if not args:
+        print(__doc__)
+        sys.exit(2)
+    taxonomy = args[args.index("--taxonomy") + 1] if "--taxonomy" in args else None
+    errors, notes = validate(args[0], taxonomy, corporation_only="--corporation-only" in args)
+    for n in notes:
+        print("  " + n)
+    for e in errors:
+        print("✗ " + e)
+    print("no errors" if not errors else f"{len(errors)} errors")
+    sys.exit(1 if errors else 0)
