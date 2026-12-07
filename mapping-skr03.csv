@@ -1,43 +1,539 @@
 account,element,note
+0010-0034,bs.ass.fixAss.intan.concessionBrands.other,"Entgeltlich erworbene Konzessionen, Schutzrechte, ähnliche Rechte und Lizenzen"
+0015,bs.ass.fixAss.intan.concessionBrands.concession,Konzessionen
+0020,bs.ass.fixAss.intan.concessionBrands.tradeMarks,Gewerbliche Schutzrechte
 0027,bs.ass.fixAss.intan.concessionBrands.software,EDV-Software: entgeltlich erworbene Software
+0030,bs.ass.fixAss.intan.concessionBrands.licenses,Lizenzen an gewerblichen Schutzrechten und ähnlichen Rechten
+0035-0038,bs.ass.fixAss.intan.goodwill.purchased,Geschäfts- oder Firmenwert (entgeltlich erworben) und Anzahlungen darauf
+0039,bs.ass.fixAss.intan.advPaym,Geleistete Anzahlungen auf immaterielle Vermögensgegenstände
+0043-0049,-,"Selbst geschaffene immaterielle Vermögensgegenstände: in der Steuerbilanz verboten (§ 5 Abs. 2 EStG), the taxonomy position is not permitted for tax; no Einheitsbilanz (HAOE) possible"
+0050-0079,bs.ass.fixAss.tan.landBuildings.other,"Grundstücke, grundstücksgleiche Rechte (übrige)"
+0060,bs.ass.fixAss.tan.landBuildings.rightEquivalentToLandWithoutBuildings,Grundstücksgleiche Rechte ohne Bauten
+0065,bs.ass.fixAss.tan.landBuildings.landWithoutBuildings,Unbebaute Grundstücke
+0070,bs.ass.fixAss.tan.landBuildings.rightEquivalentToLandWithoutBuildings,Grundstücksgleiche Rechte
+0079,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf Grund und Boden
+0080-0159,bs.ass.fixAss.tan.landBuildings.buildingsOnOwnLand.buildings,"Bauten auf eigenen Grundstücken (Geschäfts-, Fabrik-, Wohnbauten, Außenanlagen): Gebäude-Anteil"
+0059,-,Grundstücksanteil des häuslichen Arbeitszimmers: Einzelunternehmen only
+0149,-,Gebäudeteil des häuslichen Arbeitszimmers: Einzelunternehmen only
+0085,bs.ass.fixAss.tan.landBuildings.buildingsOnOwnLand.land,Grundstückswerte eigener bebauter Grundstücke: Grund und Boden-Anteil
+0120,bs.ass.fixAss.tan.inConstrAdvPaym.buildingUnderConstr,"Geschäfts-, Fabrik- und andere Bauten im Bau auf eigenen Grundstücken"
+0129,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf Bauten auf eigenen Grundstücken
+0150,bs.ass.fixAss.tan.inConstrAdvPaym.buildingUnderConstr,Wohnbauten im Bau auf eigenen Grundstücken
+0159,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf Wohnbauten auf eigenen Grundstücken
+0160-0199,bs.ass.fixAss.tan.landBuildings.buildingsOnNonOwnedLand,Bauten auf fremden Grundstücken
+0180,bs.ass.fixAss.tan.inConstrAdvPaym.buildingUnderConstr,"Geschäfts-, Fabrik- und andere Bauten im Bau auf fremden Grundstücken"
+0189,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf Bauten auf fremden Grundstücken
+0195,bs.ass.fixAss.tan.inConstrAdvPaym.buildingUnderConstr,Wohnbauten im Bau auf fremden Grundstücken
+0199,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf Wohnbauten auf fremden Grundstücken
+0200-0289,bs.ass.fixAss.tan.machinery.othermachinery,Technische Anlagen und Maschinen (übrige)
+0210,bs.ass.fixAss.tan.machinery.machinery,Maschinen
+0220,bs.ass.fixAss.tan.machinery.machinery,Maschinengebundene Werkzeuge
+0240,bs.ass.fixAss.tan.machinery.technEquipm,Technische Anlagen
+0260,bs.ass.fixAss.tan.machinery.technEquipm,Transportanlagen und Ähnliches
+0280,bs.ass.fixAss.tan.machinery.installations,Betriebsvorrichtungen
+0290,bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr,Technische Anlagen und Maschinen im Bau
+0299,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,Anzahlungen auf technische Anlagen und Maschinen
+0300-0499,bs.ass.fixAss.tan.otherEquipm.otherbga,"Andere Anlagen, Betriebs- und Geschäftsausstattung (übrige)"
+0300,bs.ass.fixAss.tan.otherEquipm.other,"Andere Anlagen, Betriebs- und Geschäftsausstattung"
+0310,bs.ass.fixAss.tan.otherEquipm.other,Andere Anlagen
 0320,bs.ass.fixAss.tan.otherEquipm.passengerCars,"Pkw: Mussfeld ""PKW"" under andere Anlagen, Betriebs- und Geschäftsausstattung"
+0350,bs.ass.fixAss.tan.otherEquipm.comVehicle,Lkw
+0380,bs.ass.fixAss.tan.otherEquipm.otherTransportMeans,Sonstige Transportmittel
+0400,bs.ass.fixAss.tan.otherEquipm.factory,Betriebsausstattung
+0410,bs.ass.fixAss.tan.otherEquipm.office,Geschäftsausstattung
 0420,bs.ass.fixAss.tan.otherEquipm.office,Büroeinrichtung: Geschäftsausstattung
+0430,bs.ass.fixAss.tan.otherEquipm.office,Ladeneinrichtung: Geschäftsausstattung
+0440,bs.ass.fixAss.tan.otherEquipm.factory,Werkzeuge: Betriebsausstattung
 0480,bs.ass.fixAss.tan.otherEquipm.gwg,Geringwertige Wirtschaftsgüter
 0485,bs.ass.fixAss.tan.otherEquipm.gwgsammelposten,GWG-Sammelposten
+0498,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,"Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau"
+0499,bs.ass.fixAss.tan.inConstrAdvPaym.advPaym,"Anzahlungen auf andere Anlagen, Betriebs- und Geschäftsausstattung"
+0500-0504,bs.ass.fixAss.fin.sharesInAffil.other,Anteile an verbundenen Unternehmen (nach Rechtsform nicht zugeordnet)
+0505-0508,bs.ass.fixAss.fin.loansToAffil.other,Ausleihungen an verbundene Unternehmen
+0509,bs.ass.fixAss.fin.sharesInAffil.other,Anteile an herrschender oder mehrheitlich beteiligter Gesellschaft
+0510-0519,bs.ass.fixAss.fin.particip.other,Beteiligungen (nach Rechtsform nicht zugeordnet)
+0513,-,Typisch stille Beteiligungen: classify by hand (company override)
+0516,-,"Atypisch stille Beteiligungen: a Mitunternehmerschaft, not permitted as such for tax; classify by hand"
+0517,bs.ass.fixAss.fin.particip.corporations,Beteiligungen an Kapitalgesellschaften
+0518,-,Beteiligungen an Personengesellschaften: tax value differs (Spiegelbildmethode); classify by hand
+0519,-,Beteiligung einer GmbH & Co. KG an einer Komplementär GmbH: classify by hand
+0520-0524,bs.ass.fixAss.fin.loansToParticip.other,Ausleihungen an Unternehmen mit Beteiligungsverhältnis
+0525-0539,bs.ass.fixAss.fin.securities.other,Wertpapiere des Anlagevermögens
+0530,bs.ass.fixAss.fin.securities.shares,Wertpapiere mit Gewinnbeteiligungsansprüchen
+0535,bs.ass.fixAss.fin.securities.securities,Festverzinsliche Wertpapiere
+0538,-,Anteile einer GmbH & Co. KG an einer Komplementär GmbH: classify by hand
+0540-0569,bs.ass.fixAss.fin.otherLoans.other,Sonstige Ausleihungen und Darlehen
+0570-0579,bs.ass.fixAss.fin.otherFinAss.coopShares,Genossenschaftsanteile zum langfristigen Verbleib
+0580-0589,bs.ass.fixAss.fin.loansToSharehold.gmbh,Ausleihungen an (GmbH-)Gesellschafter
+0584-0586,-,Ausleihungen an Mitunternehmer: partnerships only
+0590-0594,bs.ass.fixAss.fin.otherLoans.other,Ausleihungen an nahe stehende Personen
+0595,bs.ass.fixAss.fin.otherFinAss.reInsurClaim,Rückdeckungsansprüche aus Lebensversicherungen zum langfristigen Verbleib
+0600-0629,bs.eqLiab.liab.securities,Anleihen
+0630-0699,bs.eqLiab.liab.bank.other,Verbindlichkeiten gegenüber Kreditinstituten (incl. Teilzahlungsverträge)
+0699,-,Gegenkonto 0630-0689 bei Aufteilung der Konten 0690-0698: technical
+0700-0714,bs.eqLiab.liab.assocComp.other,Verbindlichkeiten gegenüber verbundenen Unternehmen
+0715-0729,bs.eqLiab.liab.particip.other,Verbindlichkeiten gegenüber Unternehmen mit Beteiligungsverhältnis
+0730-0754,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern einer GmbH/UG (§ 42 Abs. 3 GmbHG)
+0755,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern für offene Ausschüttungen
+0760-0779,-,Verbindlichkeiten gegenüber stillen Gesellschaftern: classify by hand (typisch/atypisch)
+0780-0789,bs.eqLiab.liab.other.profitPartLoans,Partiarische Darlehen
+0790,bs.eqLiab.liab.other.other,"Sonstige Verbindlichkeiten, vor Restlaufzeitdifferenzierung"
+0799,-,Gegenkonto bei Aufteilung: technical
+0800,bs.eqLiab.equity.subscribed.corp,Gezeichnetes Kapital (Stammkapital einer GmbH/UG)
+0809,bs.eqLiab.equity.subscribed.corp,Kapitalerhöhung aus Gesellschaftsmitteln (subscribed capital)
+0810-0818,-,Geschäftsguthaben: Genossenschaften only
+0819,bs.eqLiab.equity.subscribed.ownSharesdeducted,"Erworbene eigene Anteile, offen vom gezeichneten Kapital abgesetzt"
+0820-0829,bs.eqLiab.equity.subscribed.unpaidCap,"Ausstehende Einlagen auf das gezeichnete Kapital, nicht eingefordert (vom gezeichneten Kapital offen abgesetzt)"
+0830-0838,bs.ass.currAss.receiv.other.unpaidCapital,"Ausstehende Einlagen auf das gezeichnete Kapital, eingefordert (Forderung)"
+0839,bs.ass.currAss.receiv.other.unpaidSupplementaryCalls,"Eingeforderte Nachschüsse (Forderung, Gegenkonto 0845)"
+0840-0845,bs.eqLiab.equity.capRes,Kapitalrücklage (incl. Agio und andere Zuzahlungen; 0845 Nachschusskapital)
+0846,bs.eqLiab.equity.revenueRes.legal,Gesetzliche Rücklage
+0848,bs.eqLiab.equity.revenueRes.other,Andere Gewinnrücklagen aus dem Erwerb eigener Anteile
+0849,bs.eqLiab.equity.revenueRes.sharesParentComp,Rücklage für Anteile an einem herrschenden oder mehrheitlich beteiligten Unternehmen
+0851,bs.eqLiab.equity.revenueRes.statutory,Satzungsmäßige Rücklagen
+0852,-,Andere Ergebnisrücklagen: Genossenschaften only
+0853-0858,bs.eqLiab.equity.revenueRes.other,Andere Gewinnrücklagen (incl. Übergangsvorschriften BilMoG and Wertaufholungen)
+0859,-,Latente Steuern (Gewinnrücklage) aus erfolgsneutralen Verrechnungen: classify by hand
+0860,bs.eqLiab.equity.retainedEarnings,Gewinnvortrag vor Verwendung
+0865-0867,-,Gewinn-/Verlustvortrag mit Aufteilung für Kapitalkontenentwicklung: partnerships only
+0868,bs.eqLiab.equity.retainedEarnings,Verlustvortrag vor Verwendung (shown negative)
+0870-0929,-,"Festkapital, variables Kapital, Kommanditkapital, Gesellschafterdarlehen der Personengesellschaft: partnerships and Einzelunternehmen only"
+0930-0949,-,"Sonderposten (mit Rücklageanteil, für Zuschüsse, § 6b/§ 7g/R 6.6 Rücklagen): classify by hand"
+0950,bs.eqLiab.accruals.pensions.other,Rückstellungen für Pensionen und ähnliche Verpflichtungen
+0951,-,Pensionsrückstellungen zur Saldierung mit Vermögensgegenständen (§ 246 Abs. 2 HGB): classify by hand
+0952,bs.eqLiab.accruals.pensions.shareholder,Pensionsrückstellungen gegenüber Gesellschaftern oder nahe stehenden Personen
+0953,bs.eqLiab.accruals.pensions.direct,Rückstellungen für Direktzusagen
+0954,bs.eqLiab.accruals.pensions.externalFunds,Rückstellungen für Zuschussverpflichtungen für Pensionskassen und Lebensversicherungen
+0955,bs.eqLiab.accruals.tax.misc,Steuerrückstellungen
+0956,bs.eqLiab.accruals.tax.gewst,Gewerbesteuerrückstellung
+0961,bs.eqLiab.accruals.other.other,Urlaubsrückstellungen
+0962,bs.eqLiab.accruals.tax.misc,Steuerrückstellung aus Steuerstundung (BStBK)
+0963,bs.eqLiab.accruals.tax.kst,Körperschaftsteuerrückstellung
+0964,-,Rückstellungen für mit der Altersversorgung vergleichbare langfristige Verpflichtungen: classify by hand
+0965-0966,bs.eqLiab.accruals.other.other,Rückstellungen für Personalkosten / zur Erfüllung der Aufbewahrungspflichten
+0967,-,Rückstellungen zur Saldierung mit Vermögensgegenständen: classify by hand
+0968-0969,-,Latente Steuern: not permitted in a tax balance sheet
+0970-0979,bs.eqLiab.accruals.other.other,"Sonstige Rückstellungen (unterlassene Instandhaltung, Gewährleistung, Abschluss und Prüfung, ...)"
+0976,-,Rückstellungen für drohende Verluste aus schwebenden Geschäften: forbidden for tax (§ 5 Abs. 4a EStG); classify by hand
+0977,bs.eqLiab.accruals.other.other,Rückstellungen für Abschluss und Prüfung: übrige sonstige Rückstellungen
+0978,-,Aufwandsrückstellungen nach § 249 Abs. 2 HGB a. F.: forbidden for tax; classify by hand
+0980,bs.ass.prepaidExp.other,Aktive Rechnungsabgrenzung
+0983,-,Aktive latente Steuern: not permitted in a tax balance sheet
+0984,bs.ass.prepaidExp.customTaxDuty,Als Aufwand berücksichtigte Zölle und Verbrauchsteuern auf Vorräte
+0985,bs.ass.prepaidExp.vat,Als Aufwand berücksichtigte Umsatzsteuer auf Anzahlungen
+0986,bs.ass.prepaidExp.loadRedempt,Damnum/Disagio
+0987-0989,-,Rechnungsabgrenzungs-/Gewinnrücklage-Posten aus erfolgsneutralen Verrechnungen: classify by hand
+0990,bs.eqLiab.defIncome,Passive Rechnungsabgrenzung
+0992,-,Abgrenzungen unterjährig pauschal gebuchter Abschreibungen: interim only
+0996-0999,bs.ass.currAss.receiv.trade.other,Pauschal- und Einzelwertberichtigungen auf Forderungen (contra: negative)
+1000-1099,bs.ass.currAss.cashEquiv.cash,Kasse
+1100-1289,bs.ass.currAss.cashEquiv.bank,Bank (incl. Postbank)
+1190-1195,bs.ass.currAss.cashEquiv.centralBank,LZB- und Bundesbankguthaben
 1200,bs.ass.currAss.cashEquiv.bank,Bank
 1210,bs.ass.currAss.cashEquiv.bank,Bank 1
-0800,bs.eqLiab.equity.subscribed.corp,Gezeichnetes Kapital (Stammkapital einer GmbH/UG)
-0860,bs.eqLiab.equity.retainedEarnings,Gewinnvortrag vor Verwendung
-0868,bs.eqLiab.equity.retainedEarnings,Verlustvortrag vor Verwendung (shown negative)
-0956,bs.eqLiab.accruals.tax.gewst,Gewerbesteuerrückstellung
-0963,bs.eqLiab.accruals.tax.kst,Körperschaftsteuerrückstellung
-0977,bs.eqLiab.accruals.other.other,Rückstellungen für Abschluss und Prüfung: übrige sonstige Rückstellungen
-0730,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern einer GmbH/UG (§ 42 Abs. 3 GmbHG)
-0755,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber Gesellschaftern
-1571,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 7 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
-1572,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 5 % (2020), netted as above"
-1575,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 16 % (2020), netted as above"
-1576,bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer 19 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
-1736,bs.eqLiab.liab.other.theroffTax.vat,Verbindlichkeiten aus Steuern und Abgaben (settled Umsatzsteuer of earlier years)
+1290,-,Finanzmittelanlagen im Rahmen der kurzfristigen Finanzdisposition: classify by hand
+1295,bs.eqLiab.liab.bank.other,Verbindlichkeiten gegenüber Kreditinstituten (nicht im Finanzmittelfonds)
+1300-1329,bs.ass.currAss.receiv.trade.other,Besitzwechsel (aus Lieferungen und Leistungen)
+1330,bs.ass.currAss.cashEquiv.cheques,Schecks
+1340-1344,bs.ass.currAss.securities.affil.subsidiaries,Anteile an verbundenen Unternehmen (Umlaufvermögen)
+1344,bs.ass.currAss.securities.affil.parentComp,Anteile an herrschender oder mit Mehrheit beteiligter Gesellschaft
+1348-1349,bs.ass.currAss.securities.other.other,Sonstige Wertpapiere / Wertpapieranlagen
+1360,bs.ass.currAss.cashEquiv.other,Geldtransit
+1381-1383,bs.ass.currAss.receiv.shareholders.gmbh,Forderungen gegen GmbH-Gesellschafter
+1400-1449,bs.ass.currAss.receiv.trade.other,Forderungen aus Lieferungen und Leistungen
+1450-1469,bs.ass.currAss.receiv.trade.other,"Forderungen aus Lieferungen und Leistungen (Restlaufzeit, zweifelhafte Forderungen)"
+1470-1479,bs.ass.currAss.receiv.affil,Forderungen aus Lieferungen und Leistungen gegen verbundene Unternehmen
+1480-1489,bs.ass.currAss.receiv.particip,Forderungen aus Lieferungen und Leistungen gegen Unternehmen mit Beteiligungsverhältnis
+1490-1497,bs.ass.currAss.receiv.trade.shareholders,Forderungen aus Lieferungen und Leistungen gegen Gesellschafter
+1498-1499,-,Gegenkonten bei Aufteilung: technical
+1500-1502,bs.ass.currAss.receiv.other.other,Sonstige Vermögensgegenstände
+1503-1506,bs.ass.currAss.receiv.other.bodies,"Forderungen gegen Vorstandsmitglieder, Geschäftsführer, Aufsichtsrats- und Beiratsmitglieder"
+1507-1508,bs.ass.currAss.receiv.other.other,Forderungen gegen sonstige Gesellschafter
+1510-1518,bs.ass.currAss.inventory.advPaymPaid,Geleistete Anzahlungen auf Vorräte
+1519,bs.ass.currAss.receiv.other.jointWork,Forderungen gegen Arbeitsgemeinschaften
+1520,bs.ass.currAss.receiv.other.socInsur,Forderungen gegenüber Krankenkassen aus Aufwendungsausgleichsgesetz
+1521-1529,bs.ass.currAss.receiv.other.other,"Agenturwarenabrechnung, Genussrechte, Einzahlungsansprüche, Kautionen"
+1530-1539,bs.ass.currAss.receiv.other.employees,Forderungen gegen Personal aus Lohn- und Gehaltsabrechnung
+1540,bs.ass.currAss.receiv.other.tradeTaxOverpayment,Forderungen aus Gewerbesteuerüberzahlungen
+1542-1544,bs.ass.currAss.receiv.other.otherTaxRec,"Steuererstattungsansprüche (andere Länder, Bauabzug, Bundesagentur)"
+1545-1548,bs.ass.currAss.receiv.other.vat;bs.eqLiab.liab.other.theroffTax.vat,"Forderungen aus Umsatzsteuer-Vorauszahlungen und Umsatzsteuer des Vorjahrs, Vorsteuer in Folgeperiode; netted against the VAT liability if the Jahresabschluss does"
+1549,bs.ass.currAss.receiv.other.corpTaxOverpayment,Körperschaftsteuerrückforderung
+1550-1559,bs.ass.currAss.receiv.other.other,Darlehen
+1560-1579,bs.ass.currAss.receiv.other.vat;bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer (aufzuteilend, abziehbar, § 13b); netted against the VAT liability if the Jahresabschluss shows it there"
+1571,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Vorsteuer 7 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
+1572,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Vorsteuer 5 % (2020), netted as above"
+1575,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Vorsteuer 16 % (2020), netted as above"
+1576,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Vorsteuer 19 %, netted against the VAT liabilities (Jahresabschluss line P.C2)"
+1580-1583,-,Vorsteuer bei Gewinnermittlung nach § 4 Abs. 3 EStG: not for a balance-sheet company
+1584-1589,bs.ass.currAss.receiv.other.vat;bs.eqLiab.liab.other.theroffTax.vat,"Vorsteuer (innergemeinschaftlicher Erwerb, Durchschnittssätze)"
+1590-1592,bs.ass.currAss.receiv.other.other,"Durchlaufende Posten, Fremdgeld"
+1593,-,Verrechnungskonto erhaltene Anzahlungen bei Buchung über Debitorenkonto: technical
+1594-1596,bs.ass.currAss.receiv.affil,Forderungen gegen verbundene Unternehmen
+1597-1599,bs.ass.currAss.receiv.particip,Forderungen gegen Unternehmen mit Beteiligungsverhältnis
+1600-1629,bs.eqLiab.liab.trade.genOther,Verbindlichkeiten aus Lieferungen und Leistungen
+1605-1609,-,Verbindlichkeiten aus Lieferungen und Leistungen nach Steuersätzen (EÜR): not for a balance-sheet company
+1624,-,Verbindlichkeiten aus Lieferungen und Leistungen für Investitionen (EÜR): not for a balance-sheet company
+1630-1639,bs.eqLiab.liab.assocComp.other,Verbindlichkeiten aus Lieferungen und Leistungen gegenüber verbundenen Unternehmen
+1640-1649,bs.eqLiab.liab.particip.other,Verbindlichkeiten aus Lieferungen und Leistungen gegenüber Unternehmen mit Beteiligungsverhältnis
+1650-1658,bs.eqLiab.liab.trade.shareholders,Verbindlichkeiten aus Lieferungen und Leistungen gegenüber Gesellschaftern
+1659,-,Gegenkonto bei Aufteilung: technical
+1660-1663,bs.eqLiab.liab.notes,Wechselverbindlichkeiten
+1665-1668,bs.eqLiab.liab.shareholders.gmbh.other,Verbindlichkeiten gegenüber GmbH-Gesellschaftern
+1670-1678,-,Verbindlichkeiten gegenüber persönlich haftenden Gesellschaftern und Kommanditisten: partnerships only
+1691,bs.eqLiab.liab.other.jointVent,Verbindlichkeiten gegenüber Arbeitsgemeinschaften
+1692-1693,-,§ 4 Abs. 3 EStG: not for a balance-sheet company
+1695-1698,-,Verbindlichkeiten gegenüber stillen Gesellschaftern: classify by hand
+1700-1708,bs.eqLiab.liab.other.other,"Sonstige Verbindlichkeiten, Darlehen"
+1704,-,§ 4 Abs. 3 EStG: not for a balance-sheet company
+1709,-,Gewinnverfügungskonto stille Gesellschafter: classify by hand
+1710-1721,bs.eqLiab.liab.advPaym,Erhaltene Anzahlungen auf Bestellungen
+1722,bs.ass.currAss.inventory.advPaymReceived,Erhaltene Anzahlungen auf Bestellungen (von Vorräten offen abgesetzt)
+1725-1729,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Umsatzsteuer in Folgeperiode fällig, aus elektronischen Dienstleistungen im anderen EU-Land"
+1730-1735,bs.eqLiab.liab.other.other,"Kreditkartenabrechnung, Agenturwarenabrechnung, erhaltene Kautionen"
+1736-1739,bs.eqLiab.liab.other.theroffTax.otherTaxes,Verbindlichkeiten aus Steuern und Abgaben
+1736,bs.eqLiab.liab.other.theroffTax.vat,"Verbindlichkeiten aus Steuern und Abgaben: kept on the VAT position as in 0.1.0 (a company that books other taxes here: override to theroffTax.otherTaxes)"
+1740,bs.eqLiab.liab.other.employees,Verbindlichkeiten aus Lohn und Gehalt
+1741,bs.eqLiab.liab.other.theroffTax.otherTaxes,Verbindlichkeiten aus Lohn- und Kirchensteuer
+1742-1745,bs.eqLiab.liab.other.thereoffSocSec,Verbindlichkeiten im Rahmen der sozialen Sicherheit
+1746,bs.eqLiab.liab.other.theroffTax.otherTaxes,"Verbindlichkeiten aus Einbehaltungen (KapESt, SolZ, KiSt) für offene Ausschüttungen"
+1747,bs.eqLiab.liab.other.theroffTax.operatingTaxes,Verbindlichkeiten für Verbrauchsteuern
+1748,bs.eqLiab.liab.other.employees,Verbindlichkeiten für Einbehaltungen von Arbeitnehmern
+1749,bs.eqLiab.liab.other.theroffTax.otherTaxes,Verbindlichkeiten an das Finanzamt aus abzuführendem Bauabzugsbetrag
+1750-1753,bs.eqLiab.liab.other.employees,Verbindlichkeiten aus Vermögensbildung
+1754,bs.eqLiab.liab.other.theroffTax.otherTaxes,Steuerzahlungen an andere Länder
+1755,bs.eqLiab.liab.other.employees,Lohn- und Gehaltsverrechnung
+1756,-,§ 4 Abs. 3 EStG: not for a balance-sheet company
+1757,bs.eqLiab.liab.other.other,Verbindlichkeiten gegenüber Gesellschaftern für offene Ausschüttungen (other chart years)
+1758,-,Genossenschaftliche Rückvergütung: Genossenschaften only
+1759,bs.eqLiab.liab.other.thereoffSocSec,Voraussichtliche Beitragsschuld gegenüber den Sozialversicherungsträgern
+1760-1791,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Umsatzsteuer (nicht fällig, 7 %, 19 %, innergemeinschaftlicher Erwerb, § 13b, laufendes Jahr, Vorjahr, frühere Jahre, Vorauszahlungen); a debit balance shown as a receivable if the Jahresabschluss does"
 1771,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 7 %
 1772,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 5 % (2020)
 1775,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 16 % (2020)
 1776,bs.eqLiab.liab.other.theroffTax.vat,Umsatzsteuer 19 %
-8400,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Erlöse 19 % USt (Regelsteuersatz)
-2650,is.netIncome.regular.fin.netInterest.income.other,"Sonstige Zinsen und ähnliche Erträge (e.g. Erstattungszinsen § 233a AO, taxable for a corporation); part of ""sonstige Erträge"" in the MicroBilG GuV"
-2700,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,Sonstige Erträge: andere betriebliche / periodenfremde Erträge
-8611,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part with VAT)"
-8614,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part without VAT)"
-4830,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Sachanlagen (planmäßig)
-4832,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Kfz
-4855,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.lowValueAs,Sofortabschreibung GWG
+1792-1793,bs.eqLiab.liab.other.other,Sonstige Verrechnungskonten (Interimskonten)
+1794,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,Umsatzsteuer aus Erwerb als letzter Abnehmer im Dreiecksgeschäft
+1795,-,§ 4 Abs. 3 EStG: not for a balance-sheet company
+1796,bs.eqLiab.liab.other.other,Ausgegebene Geschenkgutscheine
+1797-1798,bs.eqLiab.liab.other.theroffTax.vat;bs.ass.currAss.receiv.other.vat,"Verbindlichkeiten aus Umsatzsteuer-Vorauszahlungen, Umsatzsteuer aus im Inland steuerpflichtigen EU-Lieferungen"
+1800-1999,-,"Privatkonten (Entnahmen, Einlagen, Privatsteuern) of an Einzelunternehmen or partnership: a corporation has none; money to or from a shareholder is a loan, an Einlage or a distribution"
+2004,is.netIncome.regular.operatingTC.otherCost.merger,Verluste durch Verschmelzung und Umwandlung
+2006,is.netIncome.regular.operatingTC.otherCost.otherOrdinary,Verluste durch außergewöhnliche Schadensfälle
+2007,is.netIncome.regular.operatingTC.otherCost.restructuring,Aufwendungen für Restrukturierungs- und Sanierungsmaßnahmen
+2008,-,Verluste aus der Veräußerung oder Aufgabe von Geschäftsaktivitäten nach Steuern: classify by hand
+2010-2029,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Betriebsfremde und periodenfremde Aufwendungen
+2090-2093,is.netIncome.regular.operatingTC.otherCost.EGHGB,Aufwendungen aus der Anwendung von Übergangsvorschriften (BilMoG)
+2094,-,Aufwendungen aus Übergangsvorschriften (latente Steuern): not permitted for tax
+2100-2101,is.netIncome.regular.fin.netInterest.expenses.regularInterest.other,Zinsen und ähnliche Aufwendungen
+2102,is.netIncome.regular.fin.netInterest.expenses.regularInterest.relatedPayments.nondeduct,Steuerlich nicht abzugsfähige andere Nebenleistungen zu Steuern (§ 4 Abs. 5b EStG)
+2103,is.netIncome.regular.fin.netInterest.expenses.regularInterest.relatedPayments.deduct,Steuerlich abzugsfähige andere Nebenleistungen zu Steuern
+2104,is.netIncome.regular.fin.netInterest.expenses.regularInterest.relatedPayments.nondeduct,Steuerlich nicht abzugsfähige andere Nebenleistungen zu Steuern
+2105-2129,is.netIncome.regular.fin.netInterest.expenses.regularInterest.other,"Zinsaufwendungen für kurz- und langfristige Verbindlichkeiten"
+2107,is.netIncome.regular.fin.netInterest.expenses.regularInterest.AO233a.deductible,Zinsaufwendungen § 233a AO abzugsfähig
+2108,is.netIncome.regular.fin.netInterest.expenses.regularInterest.AO234to237.deductible,Zinsaufwendungen §§ 234 bis 237 AO abzugsfähig
+2113,-,Nicht abzugsfähige Schuldzinsen nach § 4 Abs. 4a EStG: partnerships and Einzelunternehmen only
+2114,is.netIncome.regular.fin.netInterest.expenses.regularInterest.PartnersLoans.other,Zinsen für Gesellschafterdarlehen
+2117,is.netIncome.regular.fin.netInterest.expenses.regularInterest.PartnersLoans.participationOver25pt,Zinsen an Gesellschafter mit einer Beteiligung von mehr als 25 % bzw. diesen nahe stehende Personen
+2128,-,Zinsaufwendungen für Kapitalüberlassung durch Mitunternehmer: partnerships only
+2139,is.netIncome.regular.fin.netInterest.expenses.discount,Diskontaufwendungen
+2140,is.netIncome.regular.fin.netInterest.expenses.other,Zinsähnliche Aufwendungen
+2141,is.netIncome.regular.fin.netInterest.expenses.loanFees,Kreditprovisionen und Verwaltungskostenbeiträge
+2142,is.netIncome.regular.fin.netInterest.expenses.calcInterestOnPensProv,Zinsanteil der Zuführungen zu Pensionsrückstellungen
+2143-2146,is.netIncome.regular.fin.netInterest.expenses.valueDiscount.liabilities,Zinsaufwendungen aus der Abzinsung von Verbindlichkeiten und Rückstellungen
+2147,-,Aufwendungen aus Vermögensgegenständen zur Verrechnung nach § 246 Abs. 2 HGB: not permitted for tax
+2148,is.netIncome.regular.fin.netInterest.expenses.valueDiscount.other,Steuerlich nicht abzugsfähige Zinsaufwendungen aus der Abzinsung von Rückstellungen
+2149,is.netIncome.regular.fin.netInterest.expenses.other,Zinsähnliche Aufwendungen an verbundene Unternehmen
+2150-2151,is.netIncome.regular.operatingTC.otherCost.currLoss,Aufwendungen aus der Währungsumrechnung
+2166,-,Aufwendungen aus Bewertung Finanzmittelfonds: classify by hand
+2170-2179,is.netIncome.regular.operatingTC.otherCost.otherTaxes.nonDeductibleInputVAT,Nicht abziehbare Vorsteuer
+2200,is.netIncome.tax.kst,Körperschaftsteuer
+2203,is.netIncome.tax.prevPeriodPaid.kst,Körperschaftsteuer für Vorjahre
+2204,is.netIncome.tax.prevPeriodReceived.kst,Körperschaftsteuererstattungen für Vorjahre
+2208,is.netIncome.tax.soli.other,Solidaritätszuschlag
+2209,is.netIncome.tax.prevPeriodPaid.soli,Solidaritätszuschlag für Vorjahre
+2210,is.netIncome.tax.prevPeriodReceived.soli,Solidaritätszuschlagerstattungen für Vorjahre
+2212-2215,is.netIncome.tax.kest.creditable,Kapitalertragsteuer (anrechenbar)
+2216,is.netIncome.tax.soli.kestcreditable,Anrechenbarer Solidaritätszuschlag auf Kapitalertragsteuer
+2218,is.netIncome.tax.nonDeductableForeignIncomeTaxes,Ausländische Steuer auf im Inland steuerfreie DBA-Einkünfte
+2219,is.netIncome.tax.deductableForeignIncomeTaxes,Anrechnung/Abzug ausländischer Quellensteuer
+2250-2259,-,Latente Steuern: not permitted for tax
+2265,is.netIncome.tax.releaseTaxProv.other,Erträge aus der Auflösung von Steuerrückstellungen für Steuerstundung
+2280,is.netIncome.tax.prevPeriodPaid.other,Steuernachzahlungen Vorjahre für Steuern vom Einkommen und Ertrag
+2281,is.netIncome.tax.prevPeriodPaid.gewst,"Gewerbesteuernachzahlungen und -erstattungen für Vorjahre (§ 4 Abs. 5b EStG); a credit balance (net refund) is shown as a negative Nachzahlung. Was is.netIncome.tax.gewst in 0.1.0"
+2282,is.netIncome.tax.prevPeriodReceived.other,Steuererstattungen Vorjahre für Steuern vom Einkommen und Ertrag
+2283,is.netIncome.tax.releaseTaxProv.Gew,Erträge aus der Auflösung von Gewerbesteuerrückstellungen
+2284,is.netIncome.tax.prevPeriodReceived.gewst,Gewerbesteuererstattungen für Vorjahre
+2285,is.netIncome.otherTaxes.other,"Steuernachzahlungen Vorjahre für sonstige Steuern (the taxonomy's otherTaxes.prevPeriodPaid is not permitted for tax, so übrige sonstige Steuern)"
+2287,is.netIncome.otherTaxes.other,Steuererstattungen Vorjahre für sonstige Steuern (as 2285)
+2289,is.netIncome.otherTaxes.releaseTaxProvision,Erträge aus der Auflösung von Rückstellungen für sonstige Steuern
+2300-2309,is.netIncome.regular.operatingTC.otherCost.miscellaneous,"Sonstige Aufwendungen (betriebsfremd, unregelmäßig, nicht abziehbar)"
+2310,is.netIncome.regular.operatingTC.otherCost.disposFixAss.bookValue.tan.other,Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)
+2311,is.netIncome.regular.operatingTC.otherCost.disposFixAss.bookValue.intan,Anlagenabgänge immaterielle Vermögensgegenstände (Restbuchwert bei Buchverlust)
+2312-2313,is.netIncome.regular.operatingTC.otherCost.disposFixAss.bookValue.fin.other,Anlagenabgänge Finanzanlagen (Restbuchwert bei Buchverlust)
+2315,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.bookValue.tan.other,Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)
+2316,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.bookValue.intan,Anlagenabgänge immaterielle Vermögensgegenstände (Restbuchwert bei Buchgewinn)
+2317-2318,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.bookValue.fin.other,Anlagenabgänge Finanzanlagen (Restbuchwert bei Buchgewinn)
+2320-2323,is.netIncome.regular.operatingTC.otherCost.disposFixAss.misc,Verluste aus dem Abgang von Gegenständen des Anlagevermögens
+2325-2326,is.netIncome.regular.operatingTC.otherCost.disposCurrAss.other,Verluste aus dem Abgang von Gegenständen des Umlaufvermögens (außer Vorräte)
+2327-2328,-,Abgang von Wirtschaftsgütern des Umlaufvermögens nach § 4 Abs. 3 EStG: not for a balance-sheet company
+2339-2345,-,Einstellungen in steuerliche Rücklagen (§ 6b ...): not permitted in a Handelsbilanz/Einheitsbilanz; classify by hand
+2347,-,Aufwendungen aus dem Erwerb eigener Anteile: classify by hand
+2350,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Sonstige Grundstücksaufwendungen (neutral)
+2380-2390,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.donations.nondeductibleOther.nonallocable,"Zuwendungen und Spenden (nicht zuordenbar; abziehbar only within § 9 Abs. 1 Nr. 2 KStG, settled in the KSt return)"
+2380,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.donations.nondeductibleOther,"Zuwendungen, Spenden, steuerlich nicht abziehbar"
+2384,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.donations.nondeductiblePoliticalParties,Zuwendungen und Spenden an politische Parteien
+2385,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.supervisoryboard.domesticMembers.nonDeductible,Nicht abziehbare Hälfte der Aufsichtsratsvergütungen
+2386,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.supervisoryboard.domesticMembers.deductible,Abziehbare Aufsichtsratsvergütungen
+2400-2429,is.netIncome.regular.operatingTC.otherCost.regAllowance,Forderungsverluste (übliche Höhe)
+2430-2440,is.netIncome.regular.operatingTC.deprAmort.currAss.receiv.other,"Forderungsverluste, unüblich hoch: Abschreibungen auf Umlaufvermögen, soweit unüblich"
+2441,-,Abschreibungen auf Forderungen gegenüber Gesellschaftern und nahe stehenden Personen (§ 8b Abs. 3 KStG): classify by hand
+2450,is.netIncome.regular.operatingTC.otherCost.transferValuatonPresentYear.global,Einstellungen in die Pauschalwertberichtigung auf Forderungen
+2451,is.netIncome.regular.operatingTC.otherCost.transferValuatonPresentYear.specific,Einstellungen in die Einzelwertberichtigung auf Forderungen
+2480-2499,-,"Einstellungen in Rücklagen, Verlustübernahme, abgeführte Gewinne: Ergebnisverwendung or Organschaft, below the Jahresüberschuss; not part of the result this generator reports"
+2504,is.netIncome.extraord.income.merger,Erträge durch Verschmelzung und Umwandlung
+2508,-,Gewinn aus der Veräußerung oder Aufgabe von Geschäftsaktivitäten nach Steuern: classify by hand
+2510-2529,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,Sonstige betriebsfremde und periodenfremde Erträge
+2590-2594,-,Erträge aus der Anwendung von Übergangsvorschriften: classify by hand
+2600-2619,is.netIncome.regular.fin.netParticipation.earnings.other,Erträge aus Beteiligungen (nach Rechtsform nicht zugeordnet)
+2603,-,Erträge aus Beteiligungen an Personengesellschaften: tax treatment differs; classify by hand
+2613,is.netIncome.regular.fin.netParticipation.earnings.silentPart,Erträge aus typisch stillen Beteiligungen
+2614,-,Erträge aus atypisch stillen Beteiligungen: classify by hand
+2615,is.netIncome.regular.fin.netParticipation.earnings.corporations.other,Erträge aus Anteilen an Kapitalgesellschaften (Beteiligung) § 8b Abs. 1 KStG
+2618,-,Gewinnanteile aus Mitunternehmerschaften: classify by hand
+2620-2649,is.netIncome.regular.fin.netParticipation.earningSecurities.misc,Erträge aus anderen Wertpapieren und Ausleihungen des Finanzanlagevermögens
+2623,-,Erträge aus Anteilen an Personengesellschaften (Finanzanlagevermögen): classify by hand
+2646,-,Erträge aus Anteilen an Personengesellschaften (verbundene Unternehmen): classify by hand
+2648,-,Erträge aus anderen Wertpapieren an Personengesellschaften: classify by hand
+2650,is.netIncome.regular.fin.netInterest.income.other,"Sonstige Zinsen und ähnliche Erträge (übrige). § 233a AO interest belongs on 2657/2658; a company that books it on 2650 maps 2650 to ...deposits.AO233a in its mapping_overrides"
+2653,is.netIncome.regular.fin.netInterest.income.deposits.AO233a,Zinserträge § 233a AO und § 4 Abs. 5b EStG (steuerfrei)
+2654,is.netIncome.regular.fin.netInterest.income.securities.misc,Erträge aus anderen Wertpapieren und Ausleihungen des Umlaufvermögens
+2655-2656,is.netIncome.regular.fin.netInterest.income.securities.dividends.domestic.misc,Erträge aus Anteilen an Kapitalgesellschaften (Umlaufvermögen) § 8b KStG
+2657,is.netIncome.regular.fin.netInterest.income.deposits.AO233a,"Zinserträge § 233a AO, steuerpflichtig"
+2658,is.netIncome.regular.fin.netInterest.income.deposits.AO233a,"Zinserträge § 233a AO, steuerfrei (Anlage GK KSt)"
+2659,is.netIncome.regular.fin.netInterest.income.other,Sonstige Zinsen und ähnliche Erträge aus verbundenen Unternehmen
+2660-2661,is.netIncome.regular.operatingTC.otherOpRevenue.currGains,Erträge aus der Währungsumrechnung
+2666,-,Erträge aus Bewertung Finanzmittelfonds: classify by hand
+2670-2679,is.netIncome.regular.fin.netInterest.income.discount,Diskonterträge
+2680-2689,is.netIncome.regular.fin.netInterest.income.other,Zinsähnliche Erträge
+2682,is.netIncome.regular.fin.netInterest.income.valueDiscount.prematRepaymentKStGs38,Steuerfreie Zinserträge aus der Abzinsung von Körperschaftsteuerguthaben
+2683-2686,is.netIncome.regular.fin.netInterest.income.valueDiscount.accruals,Zinserträge aus der Abzinsung von Verbindlichkeiten und Rückstellungen
+2687,-,Erträge aus Vermögensgegenständen zur Verrechnung nach § 246 Abs. 2 HGB: not permitted for tax
+2700-2709,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Sonstige Erträge: andere betriebliche / periodenfremde, regelmäßige und unregelmäßige Erträge"
+2710,is.netIncome.regular.operatingTC.otherOpRevenue.revalFixAss.tan,Erträge aus Zuschreibungen des Sachanlagevermögens
+2711,is.netIncome.regular.operatingTC.otherOpRevenue.revalFixAss.intan,Erträge aus Zuschreibungen des immateriellen Anlagevermögens
+2712-2714,is.netIncome.regular.operatingTC.otherOpRevenue.revalFixAss.fin.other,Erträge aus Zuschreibungen des Finanzanlagevermögens
+2715-2716,is.netIncome.regular.operatingTC.otherOpRevenue.revalCurrAss.other,Erträge aus Zuschreibungen des Umlaufvermögens (außer Vorräte)
+2720-2724,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.nonAllocable,Erträge aus dem Abgang von Gegenständen des Anlagevermögens
+2725-2726,is.netIncome.regular.operatingTC.otherOpRevenue.disposCurrAss.other,Erträge aus dem Abgang von Gegenständen des Umlaufvermögens (außer Vorräte)
+2727-2729,-,Erträge aus der Auflösung steuerlicher Rücklagen (§ 6b Abs. 10 EStG / R 6.6 EStR): classify by hand
+2730,is.netIncome.regular.operatingTC.otherOpRevenue.releaseLossProv.globalValuation,Erträge aus der Herabsetzung der Pauschalwertberichtigung auf Forderungen
+2731,is.netIncome.regular.operatingTC.otherOpRevenue.releaseLossProv.specificValuation,Erträge aus der Herabsetzung der Einzelwertberichtigung auf Forderungen
+2732,is.netIncome.regular.operatingTC.otherOpRevenue.recoveryWriteoffs,Erträge aus abgeschriebenen Forderungen
+2735,is.netIncome.regular.operatingTC.otherOpRevenue.releaseProv,Erträge aus der Auflösung von Rückstellungen
+2736,is.netIncome.regular.operatingTC.otherOpRevenue.releasLiab,Erträge aus der Herabsetzung von Verbindlichkeiten
+2737-2741,-,"Erträge aus der Auflösung steuerlicher Rücklagen und Sonderabschreibungen (§ 4g EStG, ...): classify by hand"
+2742,is.netIncome.regular.operatingTC.otherOpRevenue.insuranceRefunds,Versicherungsentschädigungen und Schadenersatzleistungen
+2743,is.netIncome.regular.operatingTC.otherOpRevenue.subsidies.other,Investitionszuschüsse (steuerpflichtig)
+2744,is.netIncome.regular.operatingTC.otherOpRevenue.subsidies.taxExempt,Investitionszulagen (steuerfrei)
+2745,-,Erträge aus Kapitalherabsetzung: Ergebnisverwendung (§ 240 AktG); not part of the result this generator reports
+2746,-,Steuerfreie Erträge aus der Auflösung steuerlicher Rücklagen: classify by hand
+2747-2749,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Sonstige steuerfreie Betriebseinnahmen, Erstattungen Aufwendungsausgleichsgesetz"
+2750-2759,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,Grundstückserträge
+2760,is.netIncome.regular.operatingTC.otherOpRevenue.acqudFreeOfCharge,Erträge aus der Aktivierung unentgeltlich erworbener Vermögensgegenstände
+2762-2764,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Kostenerstattungen, Rückvergütungen und Gutschriften für frühere Jahre; Verwaltungskostenumlage"
+2790-2899,-,"Erträge aus Verlustübernahme, erhaltene Gewinne, Entnahmen aus Rücklagen, Gewinn-/Verlustvortrag nach Verwendung, Vorabausschüttung, kalkulatorische Kosten: Ergebnisverwendung, Organschaft or cost accounting; not part of the result this generator reports"
+3000-3099,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.rawMatConsSup.unknownVAT,"Roh-, Hilfs- und Betriebsstoffe, Energiestoffe (Fertigung)"
+3029,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.rawMatConsSup.noDeductVAT,"Einkauf Roh-, Hilfs- und Betriebsstoffe ohne Vorsteuerabzug"
+3070-3071,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.rawMatConsSup.reducedRateVAT,"Einkauf Roh-, Hilfs- und Betriebsstoffe zum ermäßigten Steuersatz"
+3100-3159,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.OtherDedInputTax,Fremdleistungen (bezogene Leistungen) mit Vorsteuerabzug
+3109,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.OtherNonDedInputTax,Fremdleistungen ohne Vorsteuer
+3110-3159,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.UStG13bDedInputTax,"Bauleistungen und andere Leistungen eines im Inland ansässigen oder ausländischen Unternehmers, § 13b UStG, mit Vorsteuerabzug"
+3160,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.UStG13bDedInputTax,Leistungen nach § 13b UStG mit Vorsteuerabzug
+3165,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.UStG13bNonDedInputTax,Leistungen nach § 13b UStG ohne Vorsteuerabzug
+3170-3184,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.services.OtherDedInputTax,"Fremdleistungen (Miet- und Pachtzinsen, Entgelte für Rechte und Lizenzen) im Materialaufwand"
+3185,-,Fremdleistungen (Vergütungen an Mitunternehmer): partnerships only
+3200-3299,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,Wareneingang
+3300-3349,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.reducedRateVAT,Wareneingang 7 % (5 %) Vorsteuer
+3349,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.withoutVAT,Wareneingang ohne Vorsteuerabzug
+3400-3419,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.generalRateVAT,Wareneingang 19 % (16 %) Vorsteuer
+3420-3449,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.intraEU,Innergemeinschaftlicher Erwerb
+3450-3549,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,"Wareneingang (Durchschnittssätze, Dreiecksgeschäfte, andere Steuersätze)"
+3550-3569,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,"Wareneingang im Drittland / anderen EU-Land steuerbar, steuerfreie Einfuhren"
+3552,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.intraEU,Erwerb erster Abnehmer innerhalb eines Dreiecksgeschäftes
+3700-3799,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,"Erhaltene Nachlässe, Skonti, Boni und Rabatte auf den Wareneinkauf (credit: reduce it)"
+3700-3729,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,Nachlässe
+3701-3719,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.rawMatConsSup.unknownVAT,"Nachlässe aus Einkauf Roh-, Hilfs- und Betriebsstoffe"
+3800-3899,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.unknownVAT,"Bezugsnebenkosten, Leergut, Zölle und Einfuhrabgaben"
+3950-3954,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.purchased.inventoryChange,Bestandsveränderungen Waren
+3955-3969,is.netIncome.regular.operatingTC.grossTradingProfit.materialServices.material.rawMatConsSup.inventoryChange,"Bestandsveränderungen Roh-, Hilfs- und Betriebsstoffe"
+3970-3979,bs.ass.currAss.inventory.material.rawMaterial,"Bestand Roh-, Hilfs- und Betriebsstoffe"
+3980-3989,bs.ass.currAss.inventory.finishedAndMerch.merchandise.new,Bestand Waren
+3990-3999,-,Verrechnete Stoffkosten: cost accounting (Gegenkonto)
+4100-4123,is.netIncome.regular.operatingTC.staff.salaries.misc,Löhne und Gehälter
+4124,is.netIncome.regular.operatingTC.staff.salaries.managerPartner,Geschäftsführergehälter der GmbH-Gesellschafter (Gesellschafter-Geschäftsführer)
+4125,is.netIncome.regular.operatingTC.staff.salaries.misc,Ehegattengehalt
+4126,is.netIncome.regular.operatingTC.staff.salaries.managerPartner,Tantiemen Gesellschafter-Geschäftsführer
+4127,is.netIncome.regular.operatingTC.staff.salaries.misc,"Geschäftsführergehälter (not a shareholder: übrige Gehälter)"
+4128,-,Vergütungen an angestellte Mitunternehmer § 15 EStG: partnerships only
+4129,is.netIncome.regular.operatingTC.staff.salaries.misc,Tantiemen Arbeitnehmer
+4130-4138,is.netIncome.regular.operatingTC.staff.social.socExp.other,"Gesetzliche soziale Aufwendungen, Beiträge zur Berufsgenossenschaft"
+4137,-,Gesetzliche soziale Aufwendungen für Mitunternehmer § 15 EStG: partnerships only
+4139,is.netIncome.regular.operatingTC.otherCost.staffRelated,Ausgleichsabgabe nach dem Schwerbehindertengesetz
+4140,is.netIncome.regular.operatingTC.otherCost.staffRelated,"Freiwillige soziale Aufwendungen, lohnsteuerfrei"
+4141-4144,is.netIncome.regular.operatingTC.staff.social.socExp.other,"Sonstige soziale Abgaben, soziale Abgaben für Minijobber"
+4145-4147,is.netIncome.regular.operatingTC.staff.salaries.voluntayBenefits,"Freiwillige soziale Aufwendungen, lohnsteuerpflichtig; freiwillige Zuwendungen"
+4148,-,Freiwillige Zuwendungen an angestellte Mitunternehmer: partnerships only
+4149-4150,is.netIncome.regular.operatingTC.staff.salaries.misc,"Pauschale Steuer auf sonstige Bezüge, Krankengeldzuschüsse"
+4151-4154,is.netIncome.regular.operatingTC.staff.salaries.inKind,Sachzuwendungen und Dienstleistungen an Arbeitnehmer
+4155,is.netIncome.regular.operatingTC.staff.salaries.misc,Zuschüsse der Agenturen für Arbeit (credit: reduce the wages)
+4156-4168,is.netIncome.regular.operatingTC.staff.social.pensions.other,"Aufwendungen für Altersversorgung, Versorgungskassen, Veränderung der Pensionsrückstellungen"
+4169,is.netIncome.regular.operatingTC.staff.social.welfare,Aufwendungen für Unterstützung
+4170-4193,is.netIncome.regular.operatingTC.staff.salaries.misc,"Vermögenswirksame Leistungen, Fahrtkostenerstattung, Bedienungsgelder, Aushilfslöhne"
+4194-4199,is.netIncome.regular.operatingTC.staff.salaries.minijobs,"Löhne für Minijobs, pauschale Steuer für Minijobber und Aushilfen"
+4196-4197,-,Pauschale Steuer für Gesellschafter-Geschäftsführer / angestellte Mitunternehmer: classify by hand
+4200-4229,is.netIncome.regular.operatingTC.otherCost.leaseFix.other,"Raumkosten: Miete und Pacht für unbewegliche Wirtschaftsgüter, Nebenkosten"
+4215,is.netIncome.regular.operatingTC.otherCost.leasingAll.immovable.other,Leasing (unbewegliche Wirtschaftsgüter)
+4219,-,Vergütungen an Mitunternehmer für die mietweise Überlassung: partnerships only
+4222,is.netIncome.regular.operatingTC.otherCost.leaseFix.shareholders,Vergütungen an Gesellschafter für die mietweise Überlassung ihrer unbeweglichen Wirtschaftsgüter
+4229,-,Vergütungen an Mitunternehmer für die pachtweise Überlassung: partnerships only
+4230-4240,is.netIncome.regular.operatingTC.otherCost.energyCost,"Heizung, Gas, Strom, Wasser"
+4250,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Reinigung
+4260,is.netIncome.regular.operatingTC.otherCost.fixingLandBuildings,Instandhaltung betrieblicher Räume
+4270-4287,is.netIncome.regular.operatingTC.otherCost.miscellaneous,"Abgaben für betrieblich genutzten Grundbesitz, sonstige Raumkosten"
+4288-4289,-,Aufwendungen für ein häusliches Arbeitszimmer: Einzelunternehmen only
+4290,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Grundstücksaufwendungen betrieblich
+4300-4306,is.netIncome.regular.operatingTC.otherCost.otherTaxes.nonDeductibleInputVAT,Nicht abziehbare Vorsteuer
+4320,is.netIncome.tax.gewst,Gewerbesteuer
+4340-4359,is.netIncome.otherTaxes.other,"Sonstige Betriebssteuern, Verbrauchsteuer, Ökosteuer"
+4360-4390,is.netIncome.regular.operatingTC.otherCost.insurance,"Versicherungen, Beiträge, sonstige Abgaben: Versicherungsprämien, Gebühren und Beiträge"
 4380,is.netIncome.regular.operatingTC.otherCost.insurance,"Beiträge: Versicherungsprämien, Gebühren und Beiträge"
 4390,is.netIncome.regular.operatingTC.otherCost.insurance,"Sonstige Abgaben: Gebühren und Beiträge"
+4396-4397,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Verspätungszuschläge und Zwangsgelder (the non-deductible part is added back in the KSt return)
+4500-4599,is.netIncome.regular.operatingTC.otherCost.vehicles,Fahrzeugkosten: Aufwendungen für den Fuhrpark
+4510,is.netIncome.otherTaxes.other,Kfz-Steuer: übrige sonstige Steuern
 4520,is.netIncome.regular.operatingTC.otherCost.vehicles,Kfz-Versicherungen: Aufwendungen für den Fuhrpark
 4530,is.netIncome.regular.operatingTC.otherCost.vehicles,Laufende Kfz-Betriebskosten: Aufwendungen für den Fuhrpark
 4540,is.netIncome.regular.operatingTC.otherCost.vehicles,Kfz-Reparaturen: Aufwendungen für den Fuhrpark
+4600-4629,is.netIncome.regular.operatingTC.otherCost.marketing,"Werbekosten, Streuartikel"
+4630-4632,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.gifts.deductible,Geschenke abzugsfähig (and their pauschale Steuer)
+4635-4637,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.gifts.nondeductible,Geschenke nicht abzugsfähig (and their pauschale Steuer)
+4638-4639,is.netIncome.regular.operatingTC.otherCost.marketing,"Geschenke ausschließlich betrieblich genutzt, Zugaben"
+4640,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.miscellaneous.misc,Repräsentationskosten
+4650,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.entertainment.deductible,Bewirtungskosten (abziehbarer Teil)
+4651-4652,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.miscellaneous.deductible,Sonstige eingeschränkt abziehbare Betriebsausgaben
+4653,is.netIncome.regular.operatingTC.otherCost.staffRelated,Aufmerksamkeiten
+4654,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.entertainment.nonDeductible,Nicht abzugsfähige Bewirtungskosten
+4655,is.netIncome.regular.operatingTC.otherCost.limitedDeductible.other.miscellaneous.nonDeductible,Nicht abzugsfähige Betriebsausgaben
+4660-4669,is.netIncome.regular.operatingTC.otherCost.employee,Reisekosten Arbeitnehmer
+4670-4681,is.netIncome.regular.operatingTC.otherCost.employee,"Reisekosten Unternehmer: in a corporation the managing director is an employee (the taxonomy's Reisekosten Unternehmer is for partnerships)"
+4700-4759,is.netIncome.regular.operatingTC.otherCost.freight,"Kosten der Warenabgabe, Verpackungsmaterial, Ausgangsfrachten, Transportversicherungen"
+4760-4769,is.netIncome.regular.operatingTC.otherCost.fees,Verkaufsprovisionen
+4780-4799,is.netIncome.regular.operatingTC.otherCost.miscellaneous,"Fremdarbeiten (Vertrieb), Aufwand für Gewährleistungen"
+4800-4809,is.netIncome.regular.operatingTC.otherCost.fixing,Reparaturen und Instandhaltungen (ohne Grundstücke)
+4808,is.netIncome.regular.operatingTC.otherCost.provisions,Zuführung zu Aufwandsrückstellungen
+4810,is.netIncome.regular.operatingTC.otherCost.leasingAll.moveable.other,Mietleasing bewegliche Wirtschaftsgüter
+4815,is.netIncome.regular.operatingTC.otherCost.leasingAll.other,Kaufleasing
+4822,is.netIncome.regular.operatingTC.deprAmort.fixAss.otherIntan,Abschreibungen auf immaterielle Vermögensgegenstände
+4823,-,Abschreibungen auf selbst geschaffene immaterielle Vermögensgegenstände: not in a tax balance sheet
+4824,is.netIncome.regular.operatingTC.deprAmort.fixAss.goodwill,Abschreibungen auf den Geschäfts- oder Firmenwert
+4825,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.except.otherIntan,Außerplanmäßige Abschreibungen auf immaterielle Vermögensgegenstände
+4826,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.except.goodwill,Außerplanmäßige Abschreibungen auf den Geschäfts- oder Firmenwert
+4827,-,Außerplanmäßige Abschreibungen auf selbst geschaffene immaterielle Vermögensgegenstände: not in a tax balance sheet
+4830,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Sachanlagen (planmäßig)
+4831,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.buildings,Abschreibungen auf Gebäude
+4832,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.other,Abschreibungen auf Kfz
+4833,-,Abschreibungen auf den Gebäudeanteil des häuslichen Arbeitszimmers: Einzelunternehmen only
+4840-4849,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.except.tan,Außerplanmäßige Abschreibungen und AfaA auf Sachanlagen
+4850-4852,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.impairment,Abschreibungen und Sonderabschreibungen nach steuerlichen Sondervorschriften
+4853-4854,is.netIncome.regular.operatingTC.otherCost.deductValueEStG7g_2,Kürzung der Anschaffungs- oder Herstellungskosten nach § 7g Abs. 2 EStG
+4855,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.lowValueAs,Sofortabschreibung GWG
+4856,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.impairment,Sonderabschreibungen nach § 7g EStG
+4859,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.EStG6b_3,Abzugsbetrag nach § 6b EStG
+4860,-,Abschreibungen auf aktivierte Ingangsetzungs- und Erweiterungskosten: classify by hand
+4862,is.netIncome.regular.operatingTC.deprAmort.fixAss.tan.lowValueAsCollItem,Abschreibungen auf den GWG-Sammelposten
+4865,is.netIncome.regular.operatingTC.deprAmort.fixAss.specific.except.other,Außerplanmäßige Abschreibungen auf aktivierte Ingangsetzungs- und Erweiterungskosten
+4866-4879,is.netIncome.regular.fin.netParticipation.amortFinanc.financialsExcept.other,"Abschreibungen auf Finanzanlagen und Wertpapiere des Umlaufvermögens (dauernd, außerplanmäßig)"
+4872,-,Aufwendungen auf Grund von Verlustanteilen an Mitunternehmerschaften: classify by hand
+4880-4887,is.netIncome.regular.operatingTC.deprAmort.currAss.misc,Abschreibungen auf Umlaufvermögen (soweit unüblich hoch)
+4892-4893,is.netIncome.regular.operatingTC.deprAmort.currAss.inventory,Abschreibungen auf Vorräte (soweit unüblich hoch)
+4900-4909,is.netIncome.regular.operatingTC.otherCost.miscellaneous,"Sonstige betriebliche Aufwendungen, Fremdleistungen/Fremdarbeiten"
+4902,-,Interimskonto für Aufwendungen in einem anderen Land: technical
+4910-4929,is.netIncome.regular.operatingTC.otherCost.communication,"Porto, Telefon, Telefax und Internetkosten"
+4930-4944,is.netIncome.regular.operatingTC.otherCost.administration,"Bürobedarf, Zeitschriften, Bücher (Fachliteratur)"
+4945,is.netIncome.regular.operatingTC.otherCost.training,Fortbildungskosten
+4946,is.netIncome.regular.operatingTC.otherCost.staffRelated,Freiwillige Sozialleistungen
+4948-4949,-,Vergütungen und Haftungsvergütung an Mitunternehmer: partnerships only
+4950-4957,is.netIncome.regular.operatingTC.otherCost.legalConsulting,"Rechts- und Beratungskosten, Buchführungskosten, Abschluss- und Prüfungskosten"
 4957,is.netIncome.regular.operatingTC.otherCost.legalConsulting,Abschluss- und Prüfungskosten: Rechts- und Beratungskosten
+4958,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Vergütungen an Gesellschafter für die Überlassung von Wirtschaftsgütern (beweglich) and other services
+4959,-,Vergütungen an Mitunternehmer: partnerships only
+4960-4969,is.netIncome.regular.operatingTC.otherCost.miscellaneous,"Mieten für Einrichtungen, Aufwendungen für Abraum- und Abfallbeseitigung"
 4970,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Nebenkosten des Geldverkehrs: andere sonstige betriebliche Aufwendungen
+4971,is.netIncome.regular.operatingTC.otherCost.custodyFee,Verwahrentgelt
+4975-4977,is.netIncome.regular.operatingTC.otherCost.disposalCorp.misc,Aufwendungen aus Anteilen an Kapitalgesellschaften und Veräußerungskosten (§ 8b KStG)
 4980,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Sonstiger Betriebsbedarf: andere sonstige betriebliche Aufwendungen
-2281,is.netIncome.tax.gewst,"Gewerbesteuernachzahlungen Vorjahre: Steuern vom Einkommen und vom Ertrag, Gewerbesteuer (alternative: tax.prevPeriodPaid)"
-4510,is.netIncome.otherTaxes.other,Kfz-Steuer: übrige sonstige Steuern
+4984,-,Genossenschaftliche Rückvergütung: Genossenschaften only
+4985,is.netIncome.regular.operatingTC.otherCost.miscellaneous,Werkzeuge und Kleingeräte
+4990-4999,-,"Kalkulatorische Kosten, Herstellungs-, Verwaltungs-, Vertriebskosten (Umsatzkostenverfahren): cost accounting, not booked expenses"
+7000-7049,bs.ass.currAss.inventory.inProgress.goods,"Unfertige Erzeugnisse, unfertige Leistungen (Bestand)"
+7050-7079,bs.ass.currAss.inventory.inProgress.goods,Unfertige Erzeugnisse (Bestand)
+7080-7089,bs.ass.currAss.inventory.inProgress.services,Unfertige Leistungen (Bestand)
+7090-7094,bs.ass.currAss.inventory.inProgress.constructionInProgress,In Ausführung befindliche Bauaufträge
+7095-7099,bs.ass.currAss.inventory.inProgress.ordersInProgress,In Arbeit befindliche Aufträge
+7100-7139,bs.ass.currAss.inventory.finishedAndMerch.goods,Fertige Erzeugnisse (Bestand)
+7140-7199,bs.ass.currAss.inventory.finishedAndMerch.merchandise.new,Waren (Bestand)
+8100-8104,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_8.other,Steuerfreie Umsätze § 4 Nr. 8 ff. UStG
+8105-8109,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_8.UStG4_12,Steuerfreie Umsätze nach § 4 Nr. 12 UStG (Vermietung und Verpachtung)
+8110-8119,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptOther,Sonstige steuerfreie Umsätze Inland
+8120-8124,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_1a,Steuerfreie Umsätze § 4 Nr. 1a UStG (Ausfuhr Drittland)
+8125-8129,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_1b.VIES_ID,Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG
+8128,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_1b.vehicleWithoutVAT_ID,Innergemeinschaftliche Lieferungen an Abnehmer ohne USt-IdNr. (neue Fahrzeuge)
+8130-8134,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.triangularTransactionUStG25b_2_4,Lieferungen des ersten Abnehmers bei innergemeinschaftlichen Dreiecksgeschäften § 25b UStG
+8135-8139,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_1b.vehicleWithoutVAT_ID,Steuerfreie innergemeinschaftliche Lieferungen von neuen Fahrzeugen an Abnehmer ohne USt-IdNr.
+8140-8149,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptOther,Steuerfreie Umsätze Offshore u. a.
+8150-8189,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_2til7,Sonstige steuerfreie Umsätze (§ 4 Nr. 2-7 UStG)
+8190-8192,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.otherRateVAT,Erlöse nach den Durchschnittssätzen des § 24 UStG
+8193-8194,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.UStG25_25a,Umsatzerlöse nach §§ 25 und 25a UStG
+8195,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptOther,Erlöse als Kleinunternehmer nach § 19 Abs. 1 UStG
+8196-8199,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Erlöse aus Geldspielautomaten 19 % USt
+8200-8299,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.unknownVAT,Erlöse (ohne Zuordnung zu einem Steuersatz)
+8300-8319,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.reducedRateVAT,Erlöse 7 % USt (ermäßigter Steuersatz)
+8320-8329,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Erlöse aus im Inland steuerpflichtigen EU-Lieferungen 19 % USt
+8330-8335,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.otherRateVAT,"Erlöse zu anderen Steuersätzen (5 %, 7 %, Mobilfunkgeräte) and im anderen EU-Land steuerpflichtige elektronische Dienstleistungen"
+8331,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.untaxable,Erlöse aus im anderen EU-Land steuerpflichtigen elektronischen Dienstleistungen (im Inland nicht steuerbar)
+8334,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.reducedRateVAT,Erlöse 7 % USt
+8336-8337,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.UStG13b,"Erlöse aus im anderen EU-Land steuerpflichtigen sonstigen Leistungen, für die der Leistungsempfänger die Umsatzsteuer schuldet (§ 13b UStG / Art. 196 MwStSystRL); alternative grossSales.untaxable"
+8338-8339,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.untaxable,"Erlöse aus im Drittland steuerbaren Leistungen, im Inland nicht steuerbar"
+8340-8399,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,"Erlöse 16 % (2020) / Regelsteuersatz"
+8400-8499,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Erlöse 19 % USt (Regelsteuersatz)
+8500-8505,-,Sonderbetriebseinnahmen: partnerships only
+8506-8569,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.unknownVAT,"Provisionsumsätze, Erlöse Abfallverwertung, Erlöse Leergut"
+8514,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.taxExemptUStG4_8.other,"Provisionsumsätze, steuerfrei § 4 Nr. 8 ff. UStG"
+8519,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.generalRateVAT,Provisionsumsätze 19 % USt
+8570-8579,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Sonstige Erträge aus Provisionen, Lizenzen und Patenten"
+8580-8589,-,Statistische Konten (EÜR): not for a balance-sheet company
+8590-8599,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsOther,Verrechnete sonstige Sachbezüge
+8600-8602,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.unknownVAT,Sonstige Erlöse betrieblich und regelmäßig (Umsatzerlöse since BilRUG)
+8603-8609,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Sonstige betriebliche Erträge, erstattete Vorsteuer anderer Länder, andere Nebenerlöse"
+8610-8649,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsOther,Verrechnete sonstige Sachbezüge
+8611,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part with VAT)"
+8614,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar,"Sachbezüge Kfz (1 %-Regelung, part without VAT)"
+8640-8649,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,Sonstige Erträge betrieblich und regelmäßig (16 %/19 % USt)
+8650-8669,is.netIncome.regular.fin.netInterest.income.other,Erlöse Zinsen und Diskontspesen
+8700-8799,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.reductionsFromGrossSales.unknownVAT,"Erlösschmälerungen, gewährte Skonti, Boni und Rabatte (debit: reduce the sales)"
+8800-8819,is.netIncome.regular.operatingTC.otherCost.disposFixAss.sale.tan.other,Erlöse aus Verkäufen von Anlagevermögen (bei Buchverlust)
+8817,is.netIncome.regular.operatingTC.otherCost.disposFixAss.sale.intan,Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchverlust)
+8818-8819,is.netIncome.regular.operatingTC.otherCost.disposFixAss.sale.fin.other,Erlöse aus Verkäufen Finanzanlagen (bei Buchverlust)
+8820-8839,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.sale.tan.other,Erlöse aus Verkäufen von Anlagevermögen (bei Buchgewinn)
+8837,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.sale.intan,Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchgewinn)
+8838-8839,is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.sale.fin.other,Erlöse aus Verkäufen Finanzanlagen (bei Buchgewinn)
+8850-8853,-,Erlöse aus Verkäufen von Wirtschaftsgütern des Umlaufvermögens nach § 4 Abs. 3 EStG: not for a balance-sheet company
+8900-8949,is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.otherWithdrawals,Unentgeltliche Wertabgaben (Entnahme und Verwendung von Gegenständen und Leistungen)
+8950,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.untaxable,Nicht steuerbare Umsätze (Innenumsätze)
+8955,is.netIncome.regular.operatingTC.otherOpRevenue.miscellaneous,"Umsatzsteuervergütungen, z. B. nach § 24 UStG"
+8959,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.taxFromGrossSales,Direkt mit dem Umsatz verbundene Steuern
+8960-8979,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.decreaseGoodsInProgress|is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.increaseGoodsInProgress,"Bestandsveränderungen unfertige Erzeugnisse und Leistungen, Aufträge: debit = Verminderung, credit = Erhöhung (MicroBilG: sonstige Aufwendungen / sonstige Erträge)"
+8975,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.decreaseConstructionInProgress|is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.increaseConstructionInProgress,"Bestandsveränderungen in Ausführung befindliche Bauaufträge: debit = Verminderung, credit = Erhöhung"
+8980-8989,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.decreasefinished|is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.inventoryChange.increasefinished,"Bestandsveränderungen fertige Erzeugnisse: debit = Verminderung, credit = Erhöhung"
+8990-8994,is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.ownWork.plants,Andere aktivierte Eigenleistungen (selbst erstellte Anlagen; den Herstellungskosten zurechenbare Fremdkapitalzinsen)
+8995,-,Aktivierte Eigenleistungen zur Erstellung selbst geschaffener immaterieller Vermögensgegenstände: not in a tax balance sheet
