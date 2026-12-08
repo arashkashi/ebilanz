@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.1 (2026-12-08)
+
+The first version ERiC 45 accepts: a company's real 2025 file, the three fixture companies and ten scenarios
+validate with return code 0 (no errors, no hints). 0.2.0 was never valid: ERiC stops after 20 messages,
+and the 20 it named first (fpl Mussfelder, rule 170155092) hid the rest.
+
+- **Every report part's Mussfelder** (fix): ERiC asks for the Mussfelder of every report part of the
+  shell, announced or not. Sent as NIL now: the steuerliche Gewinnermittlung (`fpl.*`), the
+  Feststellungsverfahren (`fplgm.*`), the Ergebnisverwendung (`incomeUse.*`), the Kapitalkontenentwicklung
+  (`kke`) and the special cases (the detailed `is.*` positions the MicroBilG GuV does not carry). Not
+  sent: the primary items of dimensional tables, and five positions ERiC holds not valid for 2025
+  (`ERIC_NOT_VALID`, rule 170155119).
+- **fpl.netIncome** is the Jahresüberschuss the steuerliche Gewinnermittlung starts from, and `fpl` the
+  steuerliche Gewinn after additions such as the Gewerbesteuer (§ 4 Abs. 5b EStG). For a corporation
+  every fpl position is rechtsformfremd (rule 170185125): all NIL, SGE not announced; the steuerliche
+  Gewinn belongs in the KSt return. A value on any position not marked for corporations is refused.
+- **GCD Mussfelder for partnerships** (fix): report parts KKE, SGE, SGEP, Bilanzart steuerlich, option
+  § 1a KStG, the shareholder's group, Beteiligtennummer (unit `PURE`), Sonder-/Ergänzungsbilanz benötigt:
+  sent as NIL, as in ERiC's 6.8 GmbH example.
+- **Anlagenspiegel** (fix, rule 170405045): one NIL fact on its total in the table's dimensional context,
+  as ERiC's 6.8 GmbH example sends it.
+- A NIL fact of a non-monetary position carries no unit.
+- `taxonomy.py`: the extracts append, after the unchanged rows of Bilanz, GuV and BVV, the positions of
+  EV, KKE, SGE, SGEP, SGEB and the Anhang, the calculation trees of fpl/fplgm and incomeUse, and a column
+  `dimensional`.
+- `validate.py`: every report part's and every GCD Mussfeld (170155092), the positions not valid for the
+  year (170155119), values a corporation may not send (170185125), the Anlagenspiegel (170405045), table
+  positions and dimensional contexts, `fpl.netIncome` = GuV result (170205069).
+- The readable document lists the NIL Mussfelder of every part and says what is left empty and why.
+- Tests: the fpl, each validate rule on a broken file, a scenario per row of the matrix in docs.md
+  section 9, and ERiC on every fixture company and scenario. The fixture Steuernummer is one ERiC accepts.
+
+For a company's books the change is in what is sent, not in any figure: the values are the same, about
+300 NIL facts, eleven GCD elements and the Anlagenspiegel context are added.
+
 ## 0.2.0 (2026-12-07)
 
 Generic for other Kapitalgesellschaften: other charts of accounts, revenue and cost structures,
