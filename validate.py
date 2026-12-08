@@ -261,8 +261,8 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     errors += [f"Mussfeld {n} is missing (ERiC 170155092)" for n in missing]
     errors += [f"{n} is not valid for this fiscal year and may not be sent (ERiC 170155119)"
                for n in sorted(not_valid & (set(facts) | nils))]
-    choice_members = {n for head, members in heads.items() if head.endswith(".head") for n in members}
-    gcd_missing = [n for n, g in gcd.items() if g["requirement"] == "M" and n not in choice_members and n not in present_gcd]
+    # Every GCD Mussfeld, the report parts among them (each listed, announced or NIL, as ERiC's examples do).
+    gcd_missing = [n for n, g in gcd.items() if g["requirement"] == "M" and n not in present_gcd]
     errors += [f"GCD Mussfeld {n} is missing (ERiC 170155092)" for n in gcd_missing]
     not_allowed = [n for n in facts if not permitted(n) or (corporation_only and not relevant(n))]
     errors += [f"{n} carries a value but is not for a corporation / not permitted in a {standard} balance sheet" for n in not_allowed]
