@@ -1045,6 +1045,422 @@ if __name__ == "__main__":
     unittest.main()
 
 
+# ---------------------------------------------------------------------------------------------------
+# 0.2.1: the report parts ERiC asks for besides Bilanz, GuV and BVV; the steuerliche Gewinnermittlung (fpl)
+# ---------------------------------------------------------------------------------------------------
+
+# The 20 positions ERiC 45 named first (its answer stops at 20 messages) on a company's 2025 file of 0.2.0.
+ERIC_2025_MISSING = (
+    "fpl.netIncome", "fpl.deductions.InvestmentDeductionEStG7g._3_1follYear",
+    "fpl.deductions.InvestmentDeductionEStG7g._3_2follYear", "fpl.deductions.InvestmentDeductionEStG7g._3_3follYear",
+    "fpl.deductions.InvestmentDeductionEStG7g.currYear", "fpl.deductions.deductionsEStG4d_3",
+    "fpl.deductions.deductionsEStG4e_3", "fpl.deductions.deductionsEStG4f",
+    "fpl.deductions.nonTaxableProfitsIncomeTax.investmentGrant", "fpl.deductions.nonTaxableProfitsIncomeTax.other",
+    "fpl.deductions.taxFreeProfitsDBA", "fpl.deductions.taxFreeProfitsEStG3_40",
+    "fpl.deductions.taxFreeProfitsKStG8b.KStG8b_3sent8", "fpl.deductions.taxFreeProfitsKStG8b.TakeoverUmwStG4_7sent2",
+    "fpl.deductions.taxFreeProfitsKStG8b.add5ptSub3_5", "fpl.deductions.taxFreeProfitsKStG8b.addNonDeductKStG8b_10",
+    "fpl.deductions.taxFreeProfitsKStG8b.sub1_2", "fpl.deductions.taxFreeProfitsTakeoverUmwStG4_7sent2",
+    "fpl.deductions.taxFreeRecapitalisationGainsEStG3a", "fpl.deductions.taxFrerProfitsOther")
+# What ERiC asked for behind those 20 (the GCD fields of partnerships among them), each found by a run.
+ERIC_2025_HIDDEN = ("fplgm.net", "incomeUse.gainLoss.netIncome", "incomeUse.gainLoss.accumLossPrevYear")
+GCD_FOR_PARTNERSHIPS = ("genInfo.report.id.reportElement.reportElements.KKE", "genInfo.report.id.reportElement.reportElements.SGE",
+                        "genInfo.report.id.reportElement.reportElements.SGEP", "genInfo.report.id.statementType.tax",
+                        "genInfo.company.id.optionKStGs1a", "genInfo.company.id.shareholder.group",
+                        "genInfo.company.id.shareholder.currentnumber", "genInfo.company.id.shareholder.SpecialBalanceRequired",
+                        "genInfo.company.id.shareholder.extensionRequired")
+
+
+def fpl_mussfelder(gaap):
+    return [n for n, g in gaap.items() if n.startswith("fpl") and not n.startswith("fplgm")
+            and g["requirement"] in ("M", "MK", "S") and g["abstract"] != "true" and g["dimensional"] != "1"
+            and n not in ebilanz.ERIC_NOT_VALID["6.8"]]
+
+
+def set_fact(xml, name, value):
+    """The fact `name` (NIL or not) given the amount `value` in the duration context."""
+    out, n = re.subn(rf'<de-gaap-ci:{re.escape(name)} (?:xsi:nil="true" )?contextRef="D" unitRef="EUR"(?: decimals="2")?'
+                     rf'(?:/>|>[^<]*</de-gaap-ci:{re.escape(name)}>)',
+                     f'<de-gaap-ci:{name} contextRef="D" unitRef="EUR" decimals="2">{value}</de-gaap-ci:{name}>', xml)
+    assert n == 1, name
+    return out
+
+
+def drop(xml, pattern):
+    out, n = re.subn(pattern, "", xml)
+    assert n >= 1, pattern
+    return out
+
+
+class FplTests(GenericFixture):
+    """The steuerliche Gewinnermittlung: every Mussfeld sent, NIL for a corporation; its tree in the extract."""
+
+    def test_every_fpl_mussfeld_is_sent_as_nil_in_both_guv_forms(self):
+        for name, shell in (("trading GmbH", "microbilg"), ("small GmbH", "gkv")):
+            with self.subTest(name):
+                (xml, _, f), _ = self.company(name)
+                self.assertEqual(f["shell"], shell)
+                facts, nils, _, _ = parse(xml)
+                required = fpl_mussfelder(f["gaap"])
+                self.assertGreater(len(required), 60)
+                self.assertEqual([n for n in required if n not in nils], [])
+                self.assertEqual([n for n in facts if n.startswith("fpl")], [])
+                self.assertEqual([n for n in ebilanz.ERIC_NOT_VALID["6.8"] if n in nils or n in facts], [])
+
+    def test_the_twenty_positions_eric_reported_are_sent(self):
+        for name in ("trading GmbH", "small GmbH", "service UG"):
+            (xml, _, _), _ = self.company(name)
+            _, nils, _, _ = parse(xml)
+            with self.subTest(name):
+                self.assertEqual([n for n in ERIC_2025_MISSING + ERIC_2025_HIDDEN if n not in nils], [])
+                for gcd_name in GCD_FOR_PARTNERSHIPS:
+                    self.assertRegex(xml, rf'<de-gcd:{re.escape(gcd_name)}(>| xsi:nil="true")', gcd_name)
+                for code in ("KKE", "SGE", "SGEP"):
+                    self.assertIn(f'reportElements.{code} xsi:nil="true"', xml)
+
+    def test_fpl_net_income_is_nil_without_and_with_non_deductible_expenses(self):
+        # A UG without any tax expense, and the trading GmbH with KSt, Gewerbesteuer of the year (4320) and
+        # Gewerbesteuer of an earlier year (2281): § 4 Abs. 5b EStG would add the latter two back in a
+        # partnership's fpl; for a corporation fpl.netIncome and the additions stay NIL, and the result is
+        # the BVV's and the GuV's.
+        trading = dict(TRADING_GMBH)
+        trading["2281"] = ("Gewerbesteuer Vorjahre", "G8", "aufwand", D("0"), D("184.50"))
+        for name, accounts, result in (("service UG", None, D("-1300.00")),
+                                       ("trading GmbH", balanced(trading), D("28815.50"))):
+            with self.subTest(name):
+                (xml, md, f), _ = self.company(name, accounts=accounts)
+                facts, nils, _, _ = parse(xml)
+                self.assertEqual(facts["ismi.netIncome"], result)
+                self.assertEqual(facts["BVV.profitLoss"], result)
+                for n in ("fpl", "fpl.netIncome", "fpl.additions", "fpl.additions.tradeTaxEStG4_5b",
+                          "fpl.additions.otherPersonalTax", "fpl.deductions"):
+                    self.assertIn(n, nils)
+                self.assertIn("der steuerliche Gewinn steht in der Körperschaftsteuererklärung", md)
+
+    def test_a_value_on_a_position_not_for_corporations_is_refused(self):
+        gaap = ebilanz.ebilanz_taxonomy(2025)[2]
+        foreign = next(n for n, g in gaap.items() if g["kst"] != "1" and not g["not_permitted"].strip()
+                       and g["abstract"] != "true" and g["type"] == "xbrli:monetaryItemType"
+                       and ebilanz.below(gaap, n, "ismi.netIncome.otherCost") and n != "ismi.netIncome.otherCost")
+        overrides = self.write("overrides.csv", f"account,element,note\n4980,{foreign},test\n")
+        stamm = stammdaten("Muster Handels GmbH", "GmbH", mapping_overrides=str(overrides))
+        message = self.company_refusal("trading GmbH", stamm=stamm)
+        self.assertIn(foreign, message)
+        self.assertIn("170185125", message)
+        # a fpl position is outside every line of the Jahresabschluss
+        overrides = self.write("fpl.csv", "account,element,note\n4320,fpl.additions.tradeTaxEStG4_5b,test\n")
+        message = self.company_refusal("trading GmbH", stamm=stammdaten("Muster Handels GmbH", "GmbH",
+                                                                         mapping_overrides=str(overrides)))
+        self.assertIn("is not below ismi.netIncome.tax", message)
+
+    def test_the_fpl_tree_in_both_extracts(self):
+        for shell in ("microbilg", "gkv"):
+            gaap = ebilanz.ebilanz_taxonomy(2025, shell)[2]
+            with self.subTest(shell):
+                weight = {n: (g["parent"], g["weight"]) for n, g in gaap.items()
+                          if n.startswith("fpl") and not n.startswith("fplgm")}
+                self.assertEqual(weight["fpl.netIncome"], ("fpl", "1"))
+                self.assertEqual(weight["fpl.additions"], ("fpl", "1"))
+                self.assertEqual(weight["fpl.deductions"], ("fpl", "-1"))
+                self.assertEqual(weight["fpl.additions.tradeTaxEStG4_5b"], ("fpl.additions", "1"))
+                self.assertEqual(weight["fpl.deductions.taxFreeProfitsKStG8b.add5ptSub3_5"],
+                                 ("fpl.deductions.taxFreeProfitsKStG8b", "-1"))
+                self.assertEqual(weight["fpl.deductions.InvestmentDeductionEStG7g._3_1follYear"],
+                                 ("fpl.deductions.InvestmentDeductionEStG7g", "-1"))
+                self.assertEqual([n for n, (p, _) in weight.items() if p and p not in gaap], [])
+                self.assertEqual({gaap[n]["part"] for n in weight}, {"SGE"})
+                self.assertEqual({gaap[n]["kst"] for n in weight}, {""})          # none is for a corporation
+                self.assertEqual(gaap["incomeUse.gainLoss.netIncome"]["part"], "EV")
+                self.assertEqual(gaap["all"]["dimensional"], "1")
+
+    def partnership_file(self, fpl_total=D("31600.00"), net_income=None):
+        """The trading GmbH's file turned into a partnership's (OHG) with the fpl filled: as ERiC rules 170205069
+        and the calculation network require, fpl.netIncome is the GuV result and fpl adds up."""
+        (xml, _, f), _ = self.company("trading GmbH")
+        result = f["values"]["ismi.netIncome"]
+        xml = xml.replace("legalStatus.legalStatus.GMBH", "legalStatus.legalStatus.OHG")
+        xml = xml.replace('reportElements.SGE xsi:nil="true"', "reportElements.SGE")
+        for name, value in (("fpl.netIncome", net_income if net_income is not None else result),
+                            ("fpl.additions.tradeTaxEStG4_5b", D("2600.00")), ("fpl.additions", D("2600.00")),
+                            ("fpl", fpl_total)):
+            xml = set_fact(xml, name, value)
+        return xml, result
+
+    def test_the_fpl_tree_foots_and_starts_from_the_result(self):
+        xml, result = self.partnership_file()
+        self.assertEqual(result + D("2600.00"), D("31600.00"))
+        errors, _ = validate.validate(self.write("ohg.xbrl", xml))
+        self.assertEqual([e for e in errors if "fpl" in e], [])
+        errors, _ = validate.validate(self.write("ohg-sum.xbrl", self.partnership_file(fpl_total=D("30000.00"))[0]))
+        self.assertIn("fpl = 30000.00, but its parts sum to 31600.00", errors)
+        errors, _ = validate.validate(self.write("ohg-net.xbrl",
+                                                 self.partnership_file(D("30000.00"), net_income=D("27400.00"))[0]))
+        self.assertIn(f"fpl.netIncome 27400.00 != GuV result {result} (ERiC 170205069)", errors)
+
+    def test_a_corporation_may_not_fill_the_fpl(self):
+        xml, _ = self.partnership_file()
+        xml = xml.replace("legalStatus.legalStatus.OHG", "legalStatus.legalStatus.GMBH")
+        errors, _ = validate.validate(self.write("gmbh-fpl.xbrl", xml))
+        for name in ("fpl", "fpl.netIncome", "fpl.additions", "genInfo.report.id.reportElement.reportElements.SGE"):
+            self.assertIn(f"{name} carries a value but is not for the legal form GMBH (rechtsformfremd, ERiC 170185125)", errors)
+
+
+class ValidateNegativeTests(GenericFixture):
+    """validate.py on deliberately broken files: each rule it enforces, once."""
+
+    def errors(self, xml, name="broken.xbrl"):
+        return validate.validate(self.write(name, xml))[0]
+
+    def assertCaught(self, xml, expected):
+        errors = self.errors(xml)
+        self.assertTrue(any(expected in e for e in errors), f"{expected!r} not in {errors}")
+
+    def test_the_fixtures_are_clean(self):
+        for name in COMPANIES:
+            with self.subTest(name):
+                (xml, _, _), _ = self.company(name)
+                self.assertEqual(self.errors(xml), [])
+
+    def test_each_rule_catches_its_break(self):
+        (micro, _, _), _ = self.company("trading GmbH")
+        (full, _, _), _ = self.company("small GmbH")
+        (deficit, _, _) = self.generate(loss_year())
+        nil = lambda name: rf'\s*<de-gaap-ci:{re.escape(name)} xsi:nil="true"[^>]*/>'
+        value = lambda name: rf'(<de-gaap-ci:{re.escape(name)} contextRef="[DI]" unitRef="EUR" decimals="2">)[^<]*'
+        cases = [
+            ("a fpl Mussfeld missing (170155092)", micro, lambda x: drop(x, nil("fpl.netIncome")),
+             "Mussfeld fpl.netIncome is missing (ERiC 170155092)"),
+            ("an Ergebnisverwendung Mussfeld missing", micro, lambda x: drop(x, nil("incomeUse.gainLoss.netIncome")),
+             "Mussfeld incomeUse.gainLoss.netIncome is missing"),
+            ("a Feststellungsverfahren Mussfeld missing", full, lambda x: drop(x, nil("fplgm.net")),
+             "Mussfeld fplgm.net is missing"),
+            ("a Bilanz Mussfeld missing", micro, lambda x: drop(x, nil("bs.ass.prepaidExp")), "Mussfeld bs.ass.prepaidExp is missing"),
+            ("a GCD Mussfeld for partnerships missing", micro,
+             lambda x: drop(x, r'\s*<de-gcd:genInfo\.company\.id\.optionKStGs1a [^>]*/>'),
+             "GCD Mussfeld genInfo.company.id.optionKStGs1a is missing"),
+            ("a report part for partnerships missing", micro,
+             lambda x: drop(x, r'\s*<de-gcd:genInfo\.report\.id\.reportElement\.reportElements\.SGEP [^>]*/>'),
+             "GCD Mussfeld genInfo.report.id.reportElement.reportElements.SGEP is missing"),
+            ("a position not valid for the year (170155119)", micro,
+             lambda x: x.replace("</xbrli:xbrl>", '  <de-gaap-ci:fpl.additions.releaseInvestmentDeductionEStG7g_2.'
+                                 'reversal4PrevYear xsi:nil="true" contextRef="D" unitRef="EUR"/>\n</xbrli:xbrl>'),
+             "reversal4PrevYear is not valid for this fiscal year and may not be sent (ERiC 170155119)"),
+            ("no Anlagenspiegel (170405045)", micro, lambda x: drop(x, r'\s*<de-gaap-ci:all [^>]*/>'),
+             "no fact of the Anlagenspiegel (brutto) is sent (ERiC 170405045)"),
+            ("the Anlagenspiegel outside its table", micro, lambda x: x.replace('contextRef="D-AS"', 'contextRef="D"'),
+             "de-gaap-ci:all is a table position outside a dimensional context"),
+            ("a Bilanz position in the table's context", micro,
+             lambda x: x.replace('<de-gaap-ci:bs.ass.prepaidExp xsi:nil="true" contextRef="I"',
+                                 '<de-gaap-ci:bs.ass.prepaidExp xsi:nil="true" contextRef="D-AS"'),
+             "de-gaap-ci:bs.ass.prepaidExp is not a table position, but in a dimensional context"),
+            ("SGE announced by a corporation (170185125)", micro,
+             lambda x: x.replace('reportElements.SGE xsi:nil="true"', "reportElements.SGE"),
+             "reportElements.SGE carries a value but is not for the legal form GMBH"),
+            ("BVV not announced (170205066)", micro,
+             lambda x: x.replace('reportElements.BVV contextRef="D"/>', 'reportElements.BVV xsi:nil="true" contextRef="D"/>'),
+             "(ERiC 170205066)"),
+            ("BVV result unequal to the MicroBilG GuV (170405110)", micro,
+             lambda x: re.sub(value("BVV.profitLoss"), r"\g<1>1.00", x), "(ERiC 170405110)"),
+            ("BVV result unequal to the full GuV (170405109)", full,
+             lambda x: re.sub(value("BVV.profitLoss"), r"\g<1>1.00", x), "(ERiC 170405109)"),
+            ("Betriebsvermögen unequal to the equity (170405114)", micro,
+             lambda x: re.sub(value("BVV.profitLoss.assetsCurrentYear"), r"\g<1>1.00", x), "(ERiC 170405114)"),
+            ("the uncovered deficit differs between the sides (170405164)", deficit,
+             lambda x: re.sub(value("bs.eqLiab.equity.deficitNotCoveredByCapital"), r"\g<1>1.00", x), "(ERiC 170405164)"),
+            ("KS announced, no Kontennachweis", micro,
+             lambda x: x.replace('reportElements.GuVMicroBilG contextRef="D"/>',
+                                 'reportElements.GuVMicroBilG contextRef="D"/>\n    '
+                                 '<de-gcd:genInfo.report.id.reportElement.reportElements.KS contextRef="D"/>'),
+             "the report part KS (Kontensalden) is announced but no Kontennachweis is sent"),
+            ("Kontennachweis without KS", full,
+             lambda x: x.replace('<de-gcd:genInfo.report.id.reportElement.reportElements.KS contextRef="D"/>', ""),
+             "Kontennachweis entries are sent but the report part KS is not announced"),
+            ("a Kontennachweis item empty (170195097)", full,
+             lambda x: re.sub(r'(accountbalances\.accountDescription contextRef="D">)[^<]*', r"\g<1>", x, count=1),
+             "(ERiC 170195097)"),
+            ("a Kontennachweis position not de-gaap-ci (170195098)", full,
+             lambda x: re.sub(r'(accountbalances\.positionName contextRef="D">)de-gaap-ci:', r"\g<1>gaap:", x, count=1),
+             "(ERiC 170195098)"),
+            ("a Kontennachweis that does not add up", full,
+             lambda x: re.sub(r'(accountbalances\.amount contextRef="D" unitRef="EUR" decimals="2">)[^<]*',
+                              r"\g<1>1.00", x, count=1), "the Kontennachweis of"),
+            ("a total that does not foot", micro, lambda x: re.sub(value("bs.ass.currAss"), r"\g<1>1.00", x),
+             "bs.ass.currAss = 1.00, but its parts sum to"),
+            ("Aktiva unequal to Passiva", micro, lambda x: re.sub(value("bs.ass"), r"\g<1>1.00", x), "Aktiva 1.00 != Passiva"),
+            ("an amount without two decimals", micro, lambda x: re.sub(r'(<de-gaap-ci:bs\.ass contextRef="I" unitRef="EUR" decimals="2">)'
+                                                                     r'(-?\d+)\.\d\d', r"\g<1>\g<2>", x),
+             "de-gaap-ci:bs.ass: "),
+            ("a fact in the wrong context", micro, lambda x: x.replace('<de-gaap-ci:bs.ass contextRef="I"', '<de-gaap-ci:bs.ass contextRef="D"'),
+             "de-gaap-ci:bs.ass (instant) has context D"),
+            ("a position reported twice", micro, lambda x: x.replace("</xbrli:xbrl>",
+                                                                     '  <de-gaap-ci:bs.ass.prepaidExp xsi:nil="true" contextRef="I" '
+                                                                     'unitRef="EUR"/>\n</xbrli:xbrl>'),
+             "de-gaap-ci:bs.ass.prepaidExp is reported twice"),
+            ("an element the taxonomy does not have", micro,
+             lambda x: x.replace("</xbrli:xbrl>", '  <de-gaap-ci:no.such.position xsi:nil="true" contextRef="D" '
+                                 'unitRef="EUR"/>\n</xbrli:xbrl>'), "de-gaap-ci:no.such.position is not a position"),
+            ("a value on a not permitted position", micro,
+             lambda x: set_fact(x, "is.netIncome.regular.operatingTC.otherCost.addPreTaxRes.EStG6b_10", "1.00"),
+             "is not for a corporation / not permitted in a HAOE balance sheet"),
+            ("a GCD sequence out of order", micro,
+             lambda x: re.sub(r'(\s*<de-gcd:genInfo\.company\.id\.shareholder\.SpecialBalanceRequired [^>]*/>)'
+                              r'(\s*<de-gcd:genInfo\.company\.id\.shareholder\.extensionRequired [^>]*/>)', r"\2\1", x),
+             "de-gcd:genInfo.company.id.shareholder: children out of the schema's sequence"),
+            ("a Kontennachweis position that is not monetary (170195099)", full,
+             lambda x: re.sub(r'(accountbalances\.positionName contextRef="D">)de-gaap-ci:[\w.]+', r"\g<1>de-gaap-ci:kke", x, count=1),
+             "(ERiC 170195099)"),
+            ("a Kontennachweis item outside the duration context (170195101)", full,
+             lambda x: x.replace('accountbalances.accountNumber contextRef="D"', 'accountbalances.accountNumber contextRef="I"', 1),
+             "(ERiC 170195101)"),
+            ("a Kontennachweis position without a value (170195102)", full,
+             lambda x: re.sub(r'(accountbalances\.positionName contextRef="D">)de-gaap-ci:[\w.]+',
+                              r"\g<1>de-gaap-ci:bs.ass.prepaidExp", x, count=1), "(ERiC 170195102)"),
+            ("Kontennachweis items out of order", full,
+             lambda x: re.sub(r'(\s*<de-gaap-ci:detailedInformation\.accountbalances\.positionName [^\n]*)'
+                              r'(\s*<de-gaap-ci:detailedInformation\.accountbalances\.accountNumber [^\n]*)', r"\2\1", x, count=1),
+             "in this order"),
+            ("a Kontennachweis amount without decimals=2", full,
+             lambda x: x.replace('accountbalances.amount contextRef="D" unitRef="EUR" decimals="2"',
+                                 'accountbalances.amount contextRef="D" unitRef="EUR" decimals="0"', 1),
+             "is not EUR with decimals=2"),
+            ("a monetary fact not in EUR", micro,
+             lambda x: x.replace('<de-gaap-ci:bs.ass contextRef="I" unitRef="EUR"', '<de-gaap-ci:bs.ass contextRef="I" unitRef="PURE"'),
+             "de-gaap-ci:bs.ass is not in EUR"),
+            ("a GCD element the module does not have", micro,
+             lambda x: x.replace("</xbrli:xbrl>", '  <de-gcd:genInfo.no.such contextRef="D"/>\n</xbrli:xbrl>'),
+             "de-gcd:genInfo.no.such is not in the GCD module"),
+            ("a GCD item with children", micro,
+             lambda x: re.sub(r'<de-gcd:genInfo\.company\.id\.optionKStGs1a [^>]*/>',
+                              '<de-gcd:genInfo.company.id.optionKStGs1a contextRef="D"><de-gcd:genInfo.company.id.name '
+                              'contextRef="D">x</de-gcd:genInfo.company.id.name></de-gcd:genInfo.company.id.optionKStGs1a>', x),
+             "de-gcd:genInfo.company.id.optionKStGs1a is an item but has children"),
+            ("a GCD fact in the table's context", micro,
+             lambda x: x.replace('<de-gcd:genInfo.doc.id.generationDate contextRef="D"', '<de-gcd:genInfo.doc.id.generationDate contextRef="D-AS"'),
+             "de-gcd:genInfo.doc.id.generationDate has the wrong context D-AS"),
+            ("a GCD tuple holding what it may not", micro,
+             lambda x: re.sub(r'(<de-gcd:genInfo\.company\.id\.shareholder>)',
+                              r'\1<de-gcd:genInfo.company.id.city contextRef="D">x</de-gcd:genInfo.company.id.city>', x),
+             "de-gcd:genInfo.company.id.shareholder may not contain genInfo.company.id.city"),
+            ("an element outside both modules", micro,
+             lambda x: x.replace("</xbrli:xbrl>", '  <other xmlns="urn:example"/>\n</xbrli:xbrl>'), "unexpected element"),
+            ("a total missing though its parts are reported", micro,
+             lambda x: drop(x, r'\s*<de-gaap-ci:bs\.ass\.currAss contextRef="I"[^>]*>[^<]*</de-gaap-ci:bs\.ass\.currAss>'),
+             "bs.ass.currAss is missing, though parts of it are reported"),
+            ("GuV result unequal to the result in the Bilanz", micro,
+             lambda x: re.sub(value("bs.eqLiab.equity.netIncome"), r"\g<1>1.00", x), "!= Bilanz result 1.00"),
+            ("an accounting standard not understood", micro,
+             lambda x: x.replace("accountingStandard.accountingStandard.HAOE", "accountingStandard.accountingStandard.XYZ"),
+             "accounting standard XYZ not understood"),
+        ]
+        # nil on a non-nillable element: neither extract of 6.8 has one (every position and GCD item is nillable)
+        self.assertEqual([n for n, g in self.gaap.items() if g["nillable"] != "true"], [])
+        self.assertEqual([n for n, g in ebilanz.ebilanz_taxonomy(2025)[3].items()
+                          if g["substitution"] != "tuple" and g["nillable"] != "true"], [])
+        for title, base, break_it, expected in cases:
+            with self.subTest(title):
+                self.assertCaught(break_it(base), expected)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Scenarios: one fixture per row of the scenario matrix in docs.md that the three companies do not cover
+# ---------------------------------------------------------------------------------------------------
+
+def changed(accounts, **lines):
+    """The accounts with some lines replaced (account=(name, line, type, opening, closing)), rebalanced on 1200."""
+    out = dict(accounts)
+    out.update({a.lstrip("_"): v for a, v in lines.items()})
+    return balanced(out)
+
+
+SCENARIOS = {
+    # name: (company, accounts or None, Stammdaten overrides, adopted_on (final file) or None)
+    "profit, positive equity, MicroBilG, GmbH": ("trading GmbH", None, {}, None),
+    "loss, uncovered deficit, UG, capital paid in": ("service UG", None, {}, None),
+    "zero result": ("trading GmbH", changed(TRADING_GMBH, _4980=("Sonstiger Betriebsbedarf", "G6", "aufwand", D("0"), D("30300.00"))), {}, None),
+    "equity exactly zero": ("service UG", changed(SERVICE_UG, _4950=("Rechts- und Beratungskosten", "G6", "aufwand", D("0"), D("3800.00"))), {}, None),
+    "AG, medium size, full GuV": ("small GmbH", None, {"legal_status": "Aktiengesellschaft", "size_class": "mittel",
+                                                       "kontennachweis": "nein"}, None),
+    "final file (E) after adoption": ("service UG", None, {}, date(2026, 6, 30)),
+    "revenue mix, prior-year taxes, fines, non-deductibles": ("trading GmbH", changed(
+        TRADING_GMBH,
+        _8337=("Erlöse § 13b UStG (EU)", "G1", "ertrag", D("0"), D("-5000.00")),
+        _8100=("Steuerfreie Umsätze § 4 Nr. 8", "G1", "ertrag", D("0"), D("-2000.00")),
+        _8338=("Erlöse Drittland", "G1", "ertrag", D("0"), D("-1500.00")),
+        _2281=("Gewerbesteuer Vorjahre", "G8", "aufwand", D("0"), D("184.50")),
+        _2208=("Solidaritätszuschlag", "G8", "aufwand", D("0"), D("132.00")),
+        _4396=("Verspätungszuschläge", "G6", "aufwand", D("0"), D("50.00")),
+        _4654=("Nicht abzugsfähige Bewirtungskosten", "G6", "aufwand", D("0"), D("120.00")),
+        _4655=("Nicht abzugsfähige Betriebsausgaben", "G6", "aufwand", D("0"), D("75.00"))), {}, None),
+    "Kontennachweis with the MicroBilG GuV": ("trading GmbH", None, {"kontennachweis": "ja"}, None),
+    "Berlin Steuernummer": ("trading GmbH", None, {"steuernummer": "27/612/34567", "land": "Berlin", "city": "Berlin",
+                                                   "zip": "10115"}, None),
+    "capital repaid from the Kapitalrücklage": ("small GmbH", changed(
+        SMALL_GMBH, _0840=("Kapitalrücklage", "P.A.II", "passiva", D("-10000.00"), D("-4000.00")),
+        _0860=("Gewinnvortrag", "P.A.IV", "passiva", D("-40000.00"), D("-40000.00"))), {}, None),
+}
+
+
+class ScenarioTests(GenericFixture):
+    def scenario(self, title):
+        company, accounts, extra, adopted = SCENARIOS[title]
+        accounts = accounts or COMPANIES[company][0]
+        names = {"trading GmbH": ("Muster Handels GmbH", "GmbH"), "service UG": ("Muster Service UG (haftungsbeschränkt)", "UG"),
+                 "small GmbH": ("Muster Technik GmbH", "gmbh")}
+        base = {"small GmbH": {"size_class": "klein", "kontennachweis": "ja"}}.get(company, {})
+        name, legal = names[company]
+        extra = dict(base, **extra)
+        legal = extra.pop("legal_status", legal)
+        stamm = stammdaten(name, legal, **extra)
+        path = self.write(f"{title}.csv", stamm)
+        ledger = GenericLedger(accounts, adopted_on=adopted)
+        xml, md, f = ebilanz.generate(ledger, 2025, path, preliminary=adopted is None, today=TODAY)
+        return xml, md, f, ledger, stamm
+
+    def test_every_scenario_ties_validates_and_repeats(self):
+        for title in SCENARIOS:
+            with self.subTest(title):
+                xml, md, f, ledger, _ = self.scenario(title)
+                t, v = ledger.totals(2025), f["values"]
+                self.assertEqual(v.get(f["root"], D(0)), t["result"])
+                self.assertEqual(v.get("BVV.profitLoss", D(0)), t["result"])
+                self.assertEqual(v.get("BVV.profitLoss.assetsCurrentYear", D(0)), t["equity"])
+                self.assertEqual(v["bs.ass"], v["bs.eqLiab"])
+                self.assertEqual(validate.validate(self.write(f"{title}.xbrl", xml))[0], [])
+                self.assertEqual(self.scenario(title)[0], xml)
+
+    def test_what_each_scenario_shows(self):
+        _, _, f, _, _ = self.scenario("zero result")
+        self.assertEqual(f["values"].get("ismi.netIncome", D(0)), D(0))
+        _, _, f, _, _ = self.scenario("equity exactly zero")
+        self.assertEqual(f["totals"]["equity"], D(0))
+        self.assertNotIn("bs.ass.deficitNotCoveredByCapital", f["values"])
+        xml, _, f, _, _ = self.scenario("AG, medium size, full GuV")
+        self.assertIn("legalStatus.legalStatus.AG ", xml)
+        self.assertIn("sizeClass.sizeClass.MK ", xml)
+        self.assertIn("reportedSizeClassIs.M ", xml)
+        xml, _, f, _, _ = self.scenario("final file (E) after adoption")
+        self.assertIn("reportStatus.reportStatus.E ", xml)
+        self.assertIn(">2026-06-30<", xml)
+        xml, _, f, _, _ = self.scenario("revenue mix, prior-year taxes, fines, non-deductibles")
+        v = f["values"]
+        self.assertEqual(v["is.netIncome.tax.prevPeriodPaid.gewst"], D("184.50"))
+        self.assertEqual(v["is.netIncome.regular.operatingTC.grossTradingProfit.totalOutput.netSales.grossSales.UStG13b"], D("5000.00"))
+        self.assertEqual(v["is.netIncome.regular.operatingTC.otherCost.limitedDeductible.entertainment.nonDeductible"], D("120.00"))
+        self.assertIn("fpl.additions.tradeTaxEStG4_5b", f["nil"])           # the add-back belongs to the KSt return
+        xml, _, f, _, _ = self.scenario("Kontennachweis with the MicroBilG GuV")
+        self.assertIn("reportElements.KS contextRef", xml)
+        self.assertGreater(len(f["kontennachweis"]), 20)
+        xml, _, _, _, _ = self.scenario("Berlin Steuernummer")
+        self.assertIn(">1127061234567<", xml)
+        _, _, f, _, _ = self.scenario("capital repaid from the Kapitalrücklage")
+        self.assertEqual((f["contributions"], f["withdrawals"]), (D(0), D("6000.00")))
+
+    def test_every_required_stammdaten_key_is_refused_by_name(self):
+        for key in ebilanz.EBILANZ_STAMMDATEN:
+            with self.subTest(key):
+                stamm = stammdaten("Muster Handels GmbH", "GmbH", **{key: ""})
+                self.assertIn(f"no value for {key}", self.company_refusal("trading GmbH", stamm=stamm))
+
+
 # eric_send.main returns 0 exactly when ERiC answers 0 (valid) or 610001003 (valid with hints only).
 ERIC_ACCEPTS = (0,)
 
@@ -1066,3 +1482,16 @@ class EricCompaniesTests(GenericFixture):
         for name in COMPANIES:
             with self.subTest(name):
                 self.assertIn(self.eric(name), ERIC_ACCEPTS)
+
+    def test_eric_validates_every_scenario(self):
+        runner = ScenarioTests("test_every_scenario_ties_validates_and_repeats")
+        runner.setUp()
+        self.addCleanup(runner.doCleanups)
+        for i, title in enumerate(SCENARIOS):
+            with self.subTest(title):
+                xml, _, _, _, stamm = runner.scenario(title)
+                path, stamm_path = self.write(f"scenario-{i}.xbrl", xml), self.write(f"scenario-{i}.csv", stamm)
+                with mock.patch.object(eric_send.getpass, "getpass", side_effect=AssertionError("PIN asked")):
+                    code = eric_send.main(["validate", str(path), "--stammdaten", str(stamm_path),
+                                           "--hersteller-id", os.environ["EBILANZ_HERSTELLER_ID"]])
+                self.assertIn(code, ERIC_ACCEPTS)
