@@ -19,15 +19,23 @@ taxonomy files themselves are not committed; this script writes small CSV extrac
 
     taxonomy-<version>.csv           every position of the Bilanz, of the GuV nach MicroBilG and of the
                                      steuerlicher Betriebsvermögensvergleich (BVV) of the fiscal
-                                     MicroBilG shell (shell-fiscal-microbilg.xsd)
+                                     MicroBilG shell (shell-fiscal-microbilg.xsd); then those of the
+                                     report parts whose Mussfelder ERiC asks for in every instance
+                                     (Ergebnisverwendung EV, Kapitalkontenentwicklung KKE, steuerliche
+                                     Gewinnermittlung SGE with its fpl tree, bei Feststellungsverfahren
+                                     SGEP, für besondere Fälle SGEB) and of the Anhang (AH), not
+                                     repeating a position listed under an earlier part
     taxonomy-<version>-gkv.csv       (--full) the same for the full fiscal shell (shell-fiscal.xsd):
-                                     Bilanz, the full GuV (Gesamt- and Umsatzkostenverfahren) and BVV
+                                     Bilanz, the full GuV (Gesamt- and Umsatzkostenverfahren), BVV, then
+                                     the other parts
 
                                      each in the fiscal (steuerliche) view: its calculation parent and
                                      weight, balance side, period type, the fiscal requirement
                                      (Mussfeld ...), whether it counts for corporations (KSt),
                                      for which balance sheet it is not permitted, nillable, type,
-                                     and its short German label (terse60)
+                                     its short German label (terse60), and whether it is a primary
+                                     item of a dimensional table (reported only in a context that
+                                     names the table's dimensions, such as the Anlagenspiegel)
     gcd-<version>.csv                every element of the GCD module (Stammdaten): substitution
                                      group, type, nillable, the tuple's content model, the
                                      fiscal requirement, label
@@ -51,6 +59,13 @@ XBRLI = "{http://www.xbrl.org/2003/instance}"
 
 PARTS = {"Bilanz": "B", "Gewinn- und Verlustrechnung nach MicroBilG": "GuV", "Gewinn- und Verlustrechnung": "GuV",
          "Steuerlicher Betriebsvermögensvergleich": "BVV"}
+# The other report parts whose Mussfelder ERiC 6.8 asks for in every instance, announced or not (rule
+# 170155092; ERiC's own 6.8 example of a GmbH, HandelsbilanzLandwirt_GmbH.xml, sends them all as NIL), and
+# the Anhang, which holds the Anlagenspiegel ERiC requires (170405045). Their rows follow those of the three
+# parts above; a position already listed under an earlier part is not repeated.
+MORE_PARTS = {"Ergebnisverwendung": "EV", "Kapitalkontenentwicklung für Personenhandelsgesellschaften": "KKE",
+              "Steuerliche Gewinnermittlung": "SGE", "Steuerliche Gewinnermittlung bei Feststellungsverfahren": "SGEP",
+              "Steuerliche Gewinnermittlung für besondere Fälle": "SGEB", "Anhang": "AH"}
 REQUIREMENT = {"Mussfeld": "M", "Mussfeld, Kontennachweis erwünscht": "MK", "Summenmussfeld": "S",
                "Rechnerisch notwendig, soweit vorhanden": "R", "": ""}
 # The two fiscal shells: the spreadsheet's name, the linkbases whose calculation arcs make the tree, and
@@ -59,15 +74,23 @@ REQUIREMENT = {"Mussfeld": "M", "Mussfeld, Kontennachweis erwünscht": "MK", "Su
 SHELLS = {
     "microbilg": {"calculation": ("calculation-balanceSheet.xml", "calculation-incomeStatementMicroBilG.xml",
                                   "calculation-incomeStatementMicroBilG-subsidiary-classification.xml",
-                                  "calculation-transfersTaxAssets.xml"),
+                                  "calculation-transfersTaxAssets.xml", "calculation-determinationOfTaxableIncome.xml",
+                                  "calculation-appropriationProfits.xml"),
                   "out": "taxonomy-{version}.csv"},
     "gkv": {"calculation": ("calculation-balanceSheet.xml", "calculation-incomeStatement.xml",
-                            "calculation-transfersTaxAssets.xml"),
+                            "calculation-transfersTaxAssets.xml", "calculation-determinationOfTaxableIncome.xml",
+                            "calculation-appropriationProfits.xml"),
             "out": "taxonomy-{version}-gkv.csv"},
 }
 CALCULATION = SHELLS["microbilg"]["calculation"]
-# From a linkbase that may hold other trees, only the arcs of one report part are taken.
-CALCULATION_ONLY = {"calculation-transfersTaxAssets.xml": "BVV."}
+# From a linkbase that may hold other trees, only the arcs of one report part are taken: the BVV, the
+# steuerliche Gewinnermittlung (fpl = fpl.netIncome + fpl.additions - fpl.deductions + ..., and fplgm.* of the
+# Feststellungsverfahren) and the Ergebnisverwendung.
+CALCULATION_ONLY = {"calculation-transfersTaxAssets.xml": "BVV.", "calculation-determinationOfTaxableIncome.xml": "fpl",
+                    "calculation-appropriationProfits.xml": "incomeUse."}
+# The dimensional tables (Anlagenspiegel, Verbindlichkeitenspiegel, Kapitalkontenentwicklung, ...): a position
+# that is a primary item of a hypercube is reported only in a context naming the table's dimensions.
+DIMENSIONS = "dimensions-definition-"
 
 
 def sha256(path):
@@ -127,6 +150,29 @@ def calculation_arcs(gaap_dir, prefix, calculation=CALCULATION):
     return parent
 
 
+def primary_items(gaap_dir, prefix):
+    """Every position that is a primary item of a hypercube (the 'all' arcs and the domain-members below them)."""
+    out = set()
+    for path in sorted(gaap_dir.glob(f"{prefix}-{DIMENSIONS}*.xml")):
+        for link in ET.parse(path).getroot().iter(LINK + "definitionLink"):
+            locs = {l.get(XLINK + "label"): l.get(XLINK + "href").split("#")[1].split("_", 1)[1]
+                    for l in link.iter(LINK + "loc")}
+            below, stack = {}, []
+            for arc in link.iter(LINK + "definitionArc"):
+                role = arc.get(XLINK + "arcrole").rsplit("/", 1)[1]
+                frm, to = locs[arc.get(XLINK + "from")], locs[arc.get(XLINK + "to")]
+                if role == "all":
+                    stack.append(frm)
+                elif role == "domain-member":
+                    below.setdefault(frm, []).append(to)
+            while stack:
+                name = stack.pop()
+                if name not in out:
+                    out.add(name)
+                    stack += below.get(name, [])
+    return out
+
+
 def schema_elements(xsd):
     out = {}
     for e in ET.parse(xsd).getroot().findall(XS + "element"):
@@ -142,37 +188,31 @@ def schema_elements(xsd):
 def gaap_extract(gaap_dir, prefix, stamp, xlsx, shell, version, out_dir):
     """One taxonomy extract: the positions of the Bilanz, the GuV and the BVV of one fiscal shell."""
     calculation = SHELLS[shell]["calculation"]
-    gaap_schema = schema_elements(gaap_dir / f"{prefix}.xsd")
+    gaap_schema = {**schema_elements(gaap_dir / f"{prefix}-dimensions.xsd"), **schema_elements(gaap_dir / f"{prefix}.xsd")}
     parent = calculation_arcs(gaap_dir, prefix, calculation)
+    dimensional = primary_items(gaap_dir, prefix)
     rows = read_sheet(xlsx)
     col, header = columns(rows)
     get = lambda r, title: (r.get(col[title]) or "").strip()
-    out, seen, stack = [], set(), {}
-    for r in rows[header + 1:]:
-        part, name = PARTS.get(get(r, "Berichtsteil")), get(r, "name")
-        if not part or not name or get(r, "prefix") != "de-gaap-ci":
-            continue
-        level = float(get(r, "lvl") or 0)
-        stack[level] = name
-        for deeper in [l for l in stack if l > level]:
-            del stack[deeper]
-        above = [l for l in stack if l < level]
-        if (part, name) in seen:
-            continue
-        seen.add((part, name))
-        if name not in gaap_schema:
-            raise SystemExit(f"{name} is in the spreadsheet but not in {prefix}.xsd")
-        requirement = get(r, "fiscalRequirement")
-        if requirement not in REQUIREMENT:
-            raise SystemExit(f"{name}: unknown fiscalRequirement {requirement!r}")
-        calc_parent, weight = parent.get(name, ("", ""))
-        s = gaap_schema[name]
-        out.append({"element": name, "part": part, "parent": calc_parent, "weight": weight,
-                    "pres_parent": stack[max(above)] if above else "",
-                    "balance": get(r, "balance"), "period": s["period"], "requirement": REQUIREMENT[requirement],
-                    "kst": "1" if get(r, "legalFormKSt") == "true" else "", "not_permitted": get(r, "notPermittedFor"),
-                    "abstract": s["abstract"], "nillable": s["nillable"], "type": s["type"],
-                    "label": get(r, "terse60 de") or get(r, "standard de")})
+    out, seen, names = [], set(), set()
+    for parts in (PARTS, MORE_PARTS):                   # the three parts first, as in 0.2.0; then the others
+        stack = {}
+        for r in rows[header + 1:]:
+            part, name = parts.get(get(r, "Berichtsteil")), get(r, "name")
+            if not part or not name or get(r, "prefix") != "de-gaap-ci":
+                continue
+            level = float(get(r, "lvl") or 0)
+            stack[level] = name
+            for deeper in [l for l in stack if l > level]:
+                del stack[deeper]
+            above = [l for l in stack if l < level]
+            if (part, name) in seen or (parts is MORE_PARTS and name in names):
+                continue
+            if parts is MORE_PARTS and gaap_schema.get(name, {}).get("substitution") in ("hypercubeItem", "dimensionItem"):
+                continue                                # a table's hypercube or dimension, not a position
+            seen.add((part, name))
+            names.add(name)
+            out.append(row(gaap_schema, parent, dimensional, get, r, part, name, stack[max(above)] if above else "", prefix))
     tax_path = out_dir / SHELLS[shell]["out"].format(version=version)
     with open(tax_path, "w", newline="", encoding="utf-8") as f:
         f.write(f"# HGB-Taxonomie {version} ({stamp}), (c) XBRL Deutschland e.V., published on https://www.esteuer.de/ ; "
@@ -182,6 +222,23 @@ def gaap_extract(gaap_dir, prefix, stamp, xlsx, shell, version, out_dir):
         w.writeheader()
         w.writerows(out)
     return tax_path
+
+
+def row(gaap_schema, parent, dimensional, get, r, part, name, pres_parent, prefix):
+    """One line of an extract."""
+    if name not in gaap_schema:
+        raise SystemExit(f"{name} is in the spreadsheet but not in {prefix}.xsd")
+    requirement = get(r, "fiscalRequirement")
+    if requirement not in REQUIREMENT:
+        raise SystemExit(f"{name}: unknown fiscalRequirement {requirement!r}")
+    calc_parent, weight = parent.get(name, ("", ""))
+    s = gaap_schema[name]
+    return {"element": name, "part": part, "parent": calc_parent, "weight": weight, "pres_parent": pres_parent,
+            "balance": get(r, "balance"), "period": s["period"], "requirement": REQUIREMENT[requirement],
+            "kst": "1" if get(r, "legalFormKSt") == "true" else "", "not_permitted": get(r, "notPermittedFor"),
+            "abstract": s["abstract"], "nillable": s["nillable"], "type": s["type"],
+            "label": get(r, "terse60 de") or get(r, "standard de"),
+            "dimensional": "1" if name in dimensional else ""}
 
 
 def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None, full_xlsx=None):
