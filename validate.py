@@ -16,11 +16,17 @@ taxonomy-<version>-gkv.csv for the full fiscal shell; with --taxonomy also the f
   6. monetary facts carry unitRef EUR, decimals="2" and a plain amount with two decimals;
   7. every calculation in the taxonomy foots: a reported total equals the weighted sum of its
      reported parts;
-  8. every Mussfeld / Summenmussfeld of the report parts is present (with a value or NIL), as in
-     ERiC's own 6.8 example of a GmbH (with --corporation-only: only those for a corporation and
-     permitted in the declared balance sheet); no value on a position the declared Bilanzierungs-
-     standard does not permit; and the GCD Mussfelder are present. This applies the same rule to the
-     same extract as the generator: it catches a regression, it does not prove the rule is ERiC's;
+  8. every Mussfeld / Summenmussfeld of every report part in the extract is present (with a value or
+     NIL), as in ERiC's own 6.8 example of a GmbH (rule 170155092; with --corporation-only: only those
+     for a corporation and permitted in the declared balance sheet), except the primary items of a
+     dimensional table and the positions ERiC holds not valid for the year (170155119, which must be
+     absent); no value on a position the declared Bilanzierungsstandard does not permit; for a
+     corporation no value on a position the taxonomy does not mark for the legal form KSt, the
+     steuerliche Gewinnermittlung (fpl) included, and SGE not announced (170185125); every GCD
+     Mussfeld present (those not for corporations as NIL); an Anlagenspiegel fact in a context of
+     its table (170405045); where fpl.netIncome carries a value it is the GuV result (170205069)
+     and the fpl tree foots (check 7). This applies the same rule to the same extract as the
+     generator: it catches a regression, it does not prove the rule is ERiC's;
   9. Aktiva = Passiva, and the GuV result equals the result in the Bilanz;
  10. ERiC's rules for the Betriebsvermögensvergleich (Jahresdokumentation 6.8): announced whenever
      a GuV is (170205066); its result equals the GuV result (170405110 for the MicroBilG GuV,
@@ -50,6 +56,14 @@ ALWAYS_EXCLUDED = {"Einreichung an Finanzverwaltung"}
 SHELLS = {"shell-fiscal-microbilg.xsd": ("taxonomy-{version}.csv", "ismi.netIncome"),
           "shell-fiscal.xsd": ("taxonomy-{version}-gkv.csv", "is.netIncome")}
 KONTENNACHWEIS = "detailedInformation.accountBalances"
+# Positions ERiC rejects for the year although marked Mussfeld (170155119); their dates are kept inside ERiC.
+ERIC_NOT_VALID = {"6.8": {"fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal4PrevYear",
+                          "fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal5PrevYear",
+                          "fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal6PrevYear",
+                          "fpl.fiscalCorrectonsTaxGroup.IncomeFromChangeOfAdjustmentItem",
+                          "fpl.fiscalCorrectonsTaxGroup.ExpenseFromChangeOfAdjustmentItem"}}
+ANLAGENSPIEGEL_DIMENSION = "dim_changes.nt.ass.gross"
+XBRLDI = "http://xbrl.org/2006/xbrldi"
 KN_ITEMS = ["detailedInformation.accountbalances." + n for n in ("positionName", "accountNumber", "accountDescription", "amount")]
 
 
@@ -97,10 +111,12 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     full = schema_names(taxonomy_dir) if taxonomy_dir else None
     notes.append(f"taxonomy {version} ({stamp}), {shell}" + (", checked against the full schema files" if full else ""))
 
-    contexts = {}
+    contexts, dims = {}, {}
     for c in root.findall(f"{{{XBRLI}}}context"):
         period = c.find(f"{{{XBRLI}}}period")
         contexts[c.get("id")] = "instant" if period.find(f"{{{XBRLI}}}instant") is not None else "duration"
+        dims[c.get("id")] = {m.get("dimension", "").split(":")[-1]: (m.text or "").split(":")[-1]
+                             for m in c.iter(f"{{{XBRLDI}}}explicitMember")}
     units = {u.get("id"): "".join(m.text or "" for m in u.iter(f"{{{XBRLI}}}measure")) for u in root.findall(f"{{{XBRLI}}}unit")}
 
     # GCD: names, tuple content, nil, contexts
@@ -136,10 +152,12 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
                 errors.append(f"de-gcd:{name} is an item but has children")
             if el.get(XSI) == "true" and g["nillable"] != "true":
                 errors.append(f"de-gcd:{name} is nil but not nillable")
-            if contexts.get(el.get("contextRef")) != (g["period"] or "duration"):
+            if contexts.get(el.get("contextRef")) != (g["period"] or "duration") or dims.get(el.get("contextRef")):
                 errors.append(f"de-gcd:{name} has the wrong context {el.get('contextRef')}")
+            if el.get(XSI) != "true":
+                gcd_values.add(name)
 
-    facts, nils, present_gcd, kontennachweis = {}, set(), set(), []
+    facts, nils, present_gcd, kontennachweis, gcd_values, table_facts = {}, set(), set(), [], set(), []
     for el in root:
         ns, name = local(el.tag)
         if ns == gaap_ns and name == KONTENNACHWEIS:
@@ -166,7 +184,17 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
         elif ns == gaap_ns:
             g = gaap.get(name)
             if g is None:
-                errors.append(f"de-gaap-ci:{name} is not a position of the Bilanz, the GuV nach MicroBilG or the BVV in {version}")
+                errors.append(f"de-gaap-ci:{name} is not a position of the report parts in the {version} extract")
+                continue
+            context_dims = dims.get(el.get("contextRef"), {})
+            if g.get("dimensional") == "1" or context_dims:
+                if g.get("dimensional") != "1" or not context_dims:
+                    errors.append(f"de-gaap-ci:{name} is {'a table position outside' if not context_dims else 'not a table position, but in'} "
+                                  f"a dimensional context {el.get('contextRef')}")
+                elif contexts.get(el.get("contextRef")) != g["period"]:
+                    errors.append(f"de-gaap-ci:{name} ({g['period']}) has context {el.get('contextRef')}")
+                else:
+                    table_facts.append((name, context_dims, el.get(XSI) == "true"))
                 continue
             if full is not None and name not in full:
                 errors.append(f"de-gaap-ci:{name} is not in the schema files")
@@ -226,15 +254,26 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
             out.append(name)
         return out
 
+    not_valid = ERIC_NOT_VALID.get(version, set())
     missing = [n for n, g in gaap.items() if g["requirement"] in ("M", "MK", "S") and g["abstract"] != "true"
+               and g.get("dimensional") != "1" and n not in not_valid
                and relevant(n) and all(relevant(a) for a in chain(n)) and n not in facts and n not in nils]
-    errors += [f"Mussfeld {n} is missing" for n in missing]
+    errors += [f"Mussfeld {n} is missing (ERiC 170155092)" for n in missing]
+    errors += [f"{n} is not valid for this fiscal year and may not be sent (ERiC 170155119)"
+               for n in sorted(not_valid & (set(facts) | nils))]
     choice_members = {n for head, members in heads.items() if head.endswith(".head") for n in members}
-    gcd_missing = [n for n, g in gcd.items() if g["requirement"] == "M" and g["kst"] == "1" and n not in choice_members
-                   and n not in present_gcd]
-    errors += [f"GCD Mussfeld {n} is missing" for n in gcd_missing]
+    gcd_missing = [n for n, g in gcd.items() if g["requirement"] == "M" and n not in choice_members and n not in present_gcd]
+    errors += [f"GCD Mussfeld {n} is missing (ERiC 170155092)" for n in gcd_missing]
     not_allowed = [n for n in facts if not permitted(n) or (corporation_only and not relevant(n))]
     errors += [f"{n} carries a value but is not for a corporation / not permitted in a {standard} balance sheet" for n in not_allowed]
+    legal = next((n.rsplit(".", 1)[1] for n in present_gcd if n.startswith("genInfo.company.id.legalStatus.legalStatus.")), None)
+    corporation = legal is not None and gcd.get(f"genInfo.company.id.legalStatus.legalStatus.{legal}", {}).get("kst") == "1"
+    if corporation:
+        foreign = [n for n in facts if gaap[n]["kst"] != "1"] + \
+                  [n for n in sorted(gcd_values) if gcd[n]["kst"] != "1" and gcd[n]["substitution"] != "tuple"]
+        errors += [f"{n} carries a value but is not for the legal form {legal} (rechtsformfremd, ERiC 170185125)" for n in foreign]
+    if not any(d.get(ANLAGENSPIEGEL_DIMENSION) for _, d, _ in table_facts):
+        errors.append("no fact of the Anlagenspiegel (brutto) is sent (ERiC 170405045)")
 
     # 9. the two statements agree
     if facts.get("bs.ass") != facts.get("bs.eqLiab"):
@@ -247,6 +286,8 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     if announced & {"GuV", "GuVMicroBilG"} and "BVV" not in announced:
         errors.append("a GuV is announced but the Betriebsvermögensvergleich (reportElements.BVV) is not (ERiC 170205066)")
     zero = Decimal(0)
+    if "fpl.netIncome" in facts and facts["fpl.netIncome"] != facts.get(result_root, zero):
+        errors.append(f"fpl.netIncome {facts['fpl.netIncome']} != GuV result {facts.get(result_root)} (ERiC 170205069)")
     if "BVV" in announced:
         result = facts.get(result_root)
         if result is not None and facts.get("BVV.profitLoss", zero) != result:
@@ -277,7 +318,7 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     if bool(kontennachweis) != ("KS" in announced):
         errors.append("Kontennachweis entries are sent but the report part KS is not announced" if kontennachweis
                       else "the report part KS (Kontensalden) is announced but no Kontennachweis is sent")
-    notes.append(f"{len(facts)} values, {len(nils)} NIL, {len(present_gcd)} GCD elements, {len(kontennachweis)} "
+    notes.append(f"{len(facts)} values, {len(nils)} NIL, {len(table_facts)} table facts, {len(present_gcd)} GCD elements, {len(kontennachweis)} "
                  f"Kontennachweis entries; Bilanzsumme {facts.get('bs.ass')}, result {facts.get(result_root)}")
     return errors, notes
 
