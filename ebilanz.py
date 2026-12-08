@@ -784,13 +784,21 @@ def ebilanz_document(year, figures):
                    f"{fmt(figures['withdrawals'])}.")
     out += ["- Jede Zeile des Jahresabschlusses ist gleich der Taxonomie-Position, unter der ihre Konten liegen.",
             "- Steuerbilanz = Handelsbilanz (Einheitsbilanz): keine Überleitungsrechnung." if s["accounting_standard"] == "HAOE"
-            else f"- Bilanzierungsstandard {s['accounting_standard']}.", "",
+            else f"- Bilanzierungsstandard {s['accounting_standard']}.",
+            "- Steuerliche Gewinnermittlung (fpl): für eine Kapitalgesellschaft rechtsformfremd, alle Positionen ohne "
+            "Wert; der steuerliche Gewinn steht in der Körperschaftsteuererklärung.",
+            "- Anlagenspiegel (brutto): ohne Werte übermittelt (eine NIL-Angabe zum Anlagevermögen, wie ERiCs "
+            "Beispiel einer GmbH).", "",
             f"## Mussfelder ohne Wert ({len(figures['nil'])}, als NIL übermittelt)", "",
             "Diese Pflichtpositionen kommen in den Büchern nicht vor; sie werden ohne Wert übermittelt "
             "(BMF-Schreiben vom 28.09.2011, Rn. 16).", ""]
-    for part, title in (("B", "Bilanz"), ("GuV", "GuV"), ("BVV", "Betriebsvermögensvergleich")):
+    for part, title in (("B", "Bilanz"), ("GuV", "GuV"), ("BVV", "Betriebsvermögensvergleich"),
+                        ("EV", "Ergebnisverwendung"), ("KKE", "Kapitalkontenentwicklung"),
+                        ("SGE", "Steuerliche Gewinnermittlung"), ("SGEP", "Steuerliche Gewinnermittlung bei Feststellungsverfahren"),
+                        ("SGEB", "Steuerliche Gewinnermittlung für besondere Fälle"), ("AH", "Anhang")):
         names = [n for n in figures["nil"] if gaap[n]["part"] == part]
-        out += [f"**{title}** ({len(names)}): " + ", ".join(f"`{n}`" for n in names), ""]
+        if names or part in ("B", "GuV", "BVV"):
+            out += [f"**{title}** ({len(names)}): " + ", ".join(f"`{n}`" for n in names), ""]
     if figures["kontennachweis"]:
         out += [f"## Kontennachweis ({len(figures['kontennachweis'])} Konten)", "",
                 "| Taxonomie-Element | Konto | Bezeichnung | Betrag |", "|---|---|---|---:|"]
