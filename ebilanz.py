@@ -94,6 +94,26 @@ EBILANZ_ALWAYS_EXCLUDED = {"Einreichung an Finanzverwaltung"}
 # partnership-only ones and those not permitted in its balance sheet included. False follows it;
 # True would send NIL only for those valid for corporations and permitted (validate.py --corporation-only).
 EBILANZ_ONLY_CORPORATION_MUSSFELDER = False
+# Positions ERiC rejects for the fiscal year although the taxonomy marks them Mussfeld (rule 170155119: "nicht
+# gültig, da der angegebene Wirtschaftsjahresbeginn vor dem 'ValidSince'-Datum ... liegt"). Their validity dates
+# live inside ERiC, not in the published taxonomy; ERiC's own 6.8 GmbH example omits exactly these five.
+ERIC_NOT_VALID = {"6.8": frozenset({
+    "fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal4PrevYear",
+    "fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal5PrevYear",
+    "fpl.additions.releaseInvestmentDeductionEStG7g_2.reversal6PrevYear",
+    "fpl.fiscalCorrectonsTaxGroup.IncomeFromChangeOfAdjustmentItem",
+    "fpl.fiscalCorrectonsTaxGroup.ExpenseFromChangeOfAdjustmentItem"})}
+# The steuerliche Gewinnermittlung (report part SGE, the fpl tree: fpl = fpl.netIncome + fpl.additions -
+# fpl.deductions + ...) is the profit computation of a sole trader or partnership. fpl.netIncome is the
+# Jahresüberschuss/-fehlbetrag it starts from (ERiC rules 170205069/170205080 tie it to the GuV result for EU/PG)
+# and fpl the steuerliche Gewinn after additions such as the Gewerbesteuer (§ 4 Abs. 5b EStG). For a
+# corporation every fpl position is "rechtsformfremd" (no legalFormKSt in the taxonomy; ERiC rule 170185125
+# refuses a value, and SGE may not be announced): its Mussfelder are sent as NIL and the steuerliche Gewinn
+# belongs in the KSt return. A value on any position not marked for corporations is refused here.
+# The Anlagenspiegel (brutto) is required for every fiscal year beginning after 31.12.2016 (ERiC rule
+# 170405045, satisfied by any fact of the table). As in ERiC's own 6.8 GmbH example, which has fixed assets,
+# the table is sent with one NIL fact on its total ('all') for the Anlagevermögen in the Steuerbilanz view.
+ANLAGENSPIEGEL = ("D-AS", "all", (("dim_changes.nt.ass.gross", "bs.ass.fixAss"), ("dim_taxTrans", "dim_taxBal")))
 EBILANZ_STAMMDATEN = ("company_name", "legal_status", "street", "house_no", "zip", "city", "country", "steuernummer",
                       "land", "income_classification", "accounting_standard", "shareholder_name",
                       "shareholder_legal_status", "shareholder_share")
@@ -137,7 +157,7 @@ KONTENNACHWEIS = "detailedInformation.accountBalances"
 KONTENNACHWEIS_ITEMS = ("positionName", "accountNumber", "accountDescription", "amount")
 NS = {"xbrli": "http://www.xbrl.org/2003/instance", "link": "http://www.xbrl.org/2003/linkbase",
       "xlink": "http://www.w3.org/1999/xlink", "xsi": "http://www.w3.org/2001/XMLSchema-instance",
-      "iso4217": "http://www.xbrl.org/2003/iso4217"}
+      "iso4217": "http://www.xbrl.org/2003/iso4217", "xbrldi": "http://xbrl.org/2006/xbrldi"}
 ZERO = Decimal(0)
 
 
@@ -523,6 +543,12 @@ def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
     if not_permitted:
         raise SystemExit(f"refused: {', '.join(not_permitted)} may carry no value in a {stamm['accounting_standard']} balance sheet")
 
+    foreign = [n for n in values if gaap[n]["kst"] != "1"]
+    if foreign:
+        raise SystemExit(f"refused: {', '.join(foreign)} may carry no value for a corporation (not marked for the legal "
+                         f"form KSt in the taxonomy; ERiC rule 170185125)")
+    not_valid = ERIC_NOT_VALID.get(version, frozenset())
+
     def relevant(name):
         g = gaap.get(name)
         if g is None:
@@ -532,7 +558,8 @@ def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
 
     nil = []
     for name, g in gaap.items():
-        if name in values or g["requirement"] not in EBILANZ_REQUIRED or g["abstract"] == "true":
+        if name in values or g["requirement"] not in EBILANZ_REQUIRED or g["abstract"] == "true" \
+                or g.get("dimensional") == "1" or name in not_valid:
             continue
         chain = ebilanz_ancestors(gaap, name) if g["parent"] else ([g["pres_parent"]] if g["pres_parent"] else [])
         if relevant(name) and all(relevant(a) for a in chain):
@@ -573,7 +600,9 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
                 f"</de-gcd:{name}>"]
 
     included = {"B", "BVV", SHELLS[figures["shell"]]["part"]} | ({"KS"} if figures["kontennachweis"] else set())
-    elements = ["B", "BAL", "BVV", "EB", "EV", "GuV", "GuVMicroBilG", "STU"] + (["KS"] if figures["kontennachweis"] else [])
+    # Every report part the GCD module marks Mussfeld is listed, announced or NIL (ERiC 170155092), and the MicroBilG GuV.
+    elements = ["B", "BAL", "BVV", "EB", "EV", "GuV", "GuVMicroBilG", "KKE", "SGE", "SGEP", "STU"] \
+        + (["KS"] if figures["kontennachweis"] else [])
     lines = [item("genInfo.doc.id.generationDate", today.isoformat())]
     lines += tup("genInfo.report.id.reportType", item("genInfo.report.id.reportType.reportType.JA", ""))
     lines += tup("genInfo.report.id.reportStatus", item(f"genInfo.report.id.reportStatus.reportStatus.{status}", ""))
@@ -586,6 +615,8 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
         lines += tup("genInfo.report.id.reportElement.allocation.notesMicroBilG",
                      item("genInfo.report.id.reportElement.allocation.notesMicroBilG.toBalance", ""))
     lines += tup("genInfo.report.id.statementType", item("genInfo.report.id.statementType.statementType.E", ""))
+    # Mussfelder for partnerships, NIL for a corporation (as in ERiC's 6.8 GmbH example).
+    lines += tup("genInfo.report.id.statementType.tax", item("genInfo.report.id.statementType.tax.statementTypeTax.GHB", None))
     lines.append(item("genInfo.report.id.incomeStatementendswithBalProfit", "false"))
     lines += tup("genInfo.report.id.accountingStandard",
                  item(f"genInfo.report.id.accountingStandard.accountingStandard.{s['accounting_standard']}", ""))
@@ -626,9 +657,12 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
     lines += tup("genInfo.company.id.incomeClassification", item(f"genInfo.company.id.incomeClassification.{s['income_classification']}", ""))
     lines += tup("genInfo.company.id.entityWithTaxablePurposeBusiness", item("genInfo.company.id.entityWithTaxablePurposeBusiness.normal", None))
     lines += tup("genInfo.company.id.domesticBranchOfForeignCompany", item("genInfo.company.id.domesticBranchOfForeignCompany.other", None))
+    lines.append(item("genInfo.company.id.optionKStGs1a", None))     # § 1a KStG: a partnership's option only
     lines += tup("genInfo.company.id.shareholder",
                  item("genInfo.company.id.shareholder.name", s["shareholder_name"]),
                  item("genInfo.company.id.shareholder.id", "0001"),
+                 tup("genInfo.company.id.shareholder.group", item("genInfo.company.id.shareholder.group.genPartnerFullyLiable", None)),
+                 f'<de-gcd:genInfo.company.id.shareholder.currentnumber xsi:nil="true" contextRef="D" unitRef="PURE"/>',
                  item("genInfo.company.id.shareholder.taxnumber", s.get("shareholder_taxnumber") or None),
                  item("genInfo.company.id.shareholder.taxid", s.get("shareholder_taxid") or None),
                  item("genInfo.company.id.shareholder.WID", None),
@@ -636,7 +670,9 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
                      item(f"genInfo.company.id.shareholder.legalStatus.legalStatus.{s['shareholder_legal_status']}", "")),
                  tup("genInfo.company.id.shareholder.ShareDivideKey",
                      item("genInfo.company.id.shareholder.ShareDivideKey.numerator", numerator),
-                     item("genInfo.company.id.shareholder.ShareDivideKey.denominator", denominator)))
+                     item("genInfo.company.id.shareholder.ShareDivideKey.denominator", denominator)),
+                 item("genInfo.company.id.shareholder.SpecialBalanceRequired", None),
+                 item("genInfo.company.id.shareholder.extensionRequired", None))
     return lines, st13
 
 
@@ -670,7 +706,12 @@ def ebilanz_instance(ledger, year, stammdaten_path, preliminary=False, today=Non
            f'  <xbrli:context id="D">{entity}<xbrli:period><xbrli:startDate>{year}-01-01</xbrli:startDate>'
            f'<xbrli:endDate>{year}-12-31</xbrli:endDate></xbrli:period></xbrli:context>',
            f'  <xbrli:context id="I">{entity}<xbrli:period><xbrli:instant>{year}-12-31</xbrli:instant></xbrli:period></xbrli:context>',
-           '  <xbrli:unit id="EUR"><xbrli:measure>iso4217:EUR</xbrli:measure></xbrli:unit>']
+           f'  <xbrli:context id="{ANLAGENSPIEGEL[0]}">{entity}<xbrli:period><xbrli:startDate>{year}-01-01</xbrli:startDate>'
+           f'<xbrli:endDate>{year}-12-31</xbrli:endDate></xbrli:period><xbrli:scenario>'
+           + "".join(f'<xbrldi:explicitMember dimension="de-gaap-ci:{d}">de-gaap-ci:{m}</xbrldi:explicitMember>'
+                     for d, m in ANLAGENSPIEGEL[2]) + '</xbrli:scenario></xbrli:context>',
+           '  <xbrli:unit id="EUR"><xbrli:measure>iso4217:EUR</xbrli:measure></xbrli:unit>',
+           '  <xbrli:unit id="PURE"><xbrli:measure>xbrli:pure</xbrli:measure></xbrli:unit>']
     out += ["  " + line for line in gcd_lines]
     for name, g in gaap.items():                       # in the taxonomy's own order
         context = "I" if g["period"] == "instant" else "D"
@@ -678,7 +719,9 @@ def ebilanz_instance(ledger, year, stammdaten_path, preliminary=False, today=Non
             out.append(f'  <de-gaap-ci:{name} contextRef="{context}" unitRef="EUR" decimals="2">'
                        f'{ebilanz_amount(figures["values"][name])}</de-gaap-ci:{name}>')
         elif name in figures["nil"]:
-            out.append(f'  <de-gaap-ci:{name} xsi:nil="true" contextRef="{context}" unitRef="EUR"/>')
+            unit = ' unitRef="EUR"' if g["type"] == "xbrli:monetaryItemType" else ""
+            out.append(f'  <de-gaap-ci:{name} xsi:nil="true" contextRef="{context}"{unit}/>')
+    out.append(f'  <de-gaap-ci:{ANLAGENSPIEGEL[1]} xsi:nil="true" contextRef="{ANLAGENSPIEGEL[0]}" unitRef="EUR"/>')
     # The Kontennachweis (ERiC's 6.8 example HandelsbilanzGastronom_PersG.xml): every item in the duration
     # context, the position as a QName with the de-gaap-ci prefix (ERiC rule 170195098).
     for name, account, description, amount in figures["kontennachweis"]:
