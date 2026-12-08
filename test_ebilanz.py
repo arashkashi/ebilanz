@@ -303,6 +303,8 @@ class PermittedAndMussfeldTests(Fixture):
         for n, g in self.gaap.items():
             if g["requirement"] not in ("M", "MK", "S") or g["abstract"] == "true":
                 continue
+            if g["dimensional"] == "1" or n in ebilanz.ERIC_NOT_VALID["6.8"]:
+                continue                              # a table's position; not valid for the year in ERiC
             chain = [n] + ebilanz.ebilanz_ancestors(self.gaap, n) + ([g["pres_parent"]] if g["pres_parent"] else [])
             if any("Einreichung an Finanzverwaltung" in self.gaap.get(c, {}).get("not_permitted", "") for c in chain):
                 continue
@@ -356,9 +358,13 @@ class CalculationAndFormatTests(Fixture):
         for name, e in elements:
             g = self.gaap[name]
             parts[g["part"]] += 1
-            self.assertEqual(e.get("contextRef"), "I" if g["part"] == "B" else "D", name)
+            if g["dimensional"] == "1":               # the Anlagenspiegel's NIL total, in its table context
+                self.assertEqual((name, e.get("contextRef")), ebilanz.ANLAGENSPIEGEL[1::-1])
+                continue
+            if g["part"] in ("B", "GuV", "BVV"):
+                self.assertEqual(e.get("contextRef"), "I" if g["part"] == "B" else "D", name)
             self.assertEqual(e.get("contextRef"), "I" if g["period"] == "instant" else "D", name)
-            self.assertEqual(e.get("unitRef"), "EUR")
+            self.assertEqual(e.get("unitRef"), "EUR" if g["type"] == "xbrli:monetaryItemType" else None, name)
             if e.get(XSI_NIL) == "true":
                 self.assertIsNone(e.get("decimals"), name)
                 self.assertFalse((e.text or "").strip())
@@ -579,7 +585,7 @@ class EricValidationTests(Fixture):
 
 def stammdaten(name, legal, **extra):
     rows = {"company_name": name, "legal_status": legal, "street": "Musterstraße", "house_no": "7", "zip": "80331",
-            "city": "München", "country": "Deutschland", "steuernummer": "9143012345678", "land": "Bayern",
+            "city": "München", "country": "Deutschland", "steuernummer": "9143012345677", "land": "Bayern",
             "register_number": "HRB 000001", "ust_idnr": "", "business": "Handel und Dienstleistungen",
             "income_classification": "trade", "accounting_standard": "HAOE", "shareholder_name": "Max Muster",
             "shareholder_legal_status": "NPP", "shareholder_share": "1/1"}
@@ -809,7 +815,7 @@ class ThreeCompaniesTests(GenericFixture):
         self.assertEqual(facts["bs.ass.deficitNotCoveredByCapital"], D("700.00"))      # 1.000 - 400 - 1.300
         self.assertEqual(facts["BVV.profitLoss.assetsCurrentYear"], D("-700.00"))
         self.assertIn("genInfo.company.id.legalStatus.legalStatus.UG", xml)
-        self.assertIn(">9143012345678<", xml)                       # the 13-digit form, Bayern
+        self.assertIn(">9143012345677<", xml)                       # the 13-digit form, Bayern
         self.assertIn("Einlagen im Wirtschaftsjahr", md)
 
     def test_a_small_gmbh_with_the_full_guv_and_a_kontennachweis(self):
@@ -1037,3 +1043,26 @@ class ExtractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# eric_send.main returns 0 exactly when ERiC answers 0 (valid) or 610001003 (valid with hints only).
+ERIC_ACCEPTS = (0,)
+
+
+@unittest.skipUnless(os.environ.get("ERIC_HOME") and os.environ.get("EBILANZ_HERSTELLER_ID"),
+                     "ERiC: set ERIC_HOME and EBILANZ_HERSTELLER_ID")
+class EricCompaniesTests(GenericFixture):
+    """ERiC's own plausibility check of every fixture company (validation only; nothing is sent)."""
+
+    def eric(self, name, **kw):
+        (xml, _, _), _ = self.company(name, **kw)
+        path = self.write(f"{name}.xbrl", xml)
+        stamm = self.write(f"{name}-eric.csv", kw.get("stamm") or COMPANIES[name][1])
+        with mock.patch.object(eric_send.getpass, "getpass", side_effect=AssertionError("PIN asked")):
+            return eric_send.main(["validate", str(path), "--stammdaten", str(stamm),
+                                   "--hersteller-id", os.environ["EBILANZ_HERSTELLER_ID"]])
+
+    def test_eric_validates_every_fixture_company(self):
+        for name in COMPANIES:
+            with self.subTest(name):
+                self.assertIn(self.eric(name), ERIC_ACCEPTS)
