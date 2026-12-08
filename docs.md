@@ -56,7 +56,10 @@ An XBRL instance with two modules:
   full GuV), the income classification, the shareholder. Values from the caller's Stammdaten CSV.
   With the full GuV the report part is **GuV** (GuVMicroBilG NIL); the allocation of the MicroBilG
   notes to the balance sheet is sent only for a Kleinstkapitalgesellschaft. With the Kontennachweis
-  the report part **KS** (Kontensalden) is announced.
+  the report part **KS** (Kontensalden) is announced. Every report part the GCD module marks Mussfeld is
+  listed, those not sent as NIL (KKE, SGE and SGEP included), and so are the GCD Mussfelder for
+  partnerships (Bilanzart steuerlich, option § 1a KStG, the shareholder's group, Beteiligtennummer with
+  unit `xbrli:pure`, Sonder-/Ergänzungsbilanz benötigt), as NIL, as in ERiC's 6.8 GmbH example.
 - **GAAP**, `de-gaap-ci`, through the *fiscal MicroBilG shell* (`de-gaap-ci-2024-04-01-shell-fiscal-microbilg.xsd`,
   extract `taxonomy-6.8.csv`) or, for the full GuV, the *full fiscal shell* (`de-gaap-ci-2024-04-01-shell-fiscal.xsd`,
   extract `taxonomy-6.8-gkv.csv`, as 8 of ERiC's 13 example files of 6.8 do): the Bilanz positions
@@ -64,7 +67,31 @@ An XBRL instance with two modules:
   detailed `is.*` positions below it, or the full `is.netIncome` tree; context = the fiscal year) and the
   Betriebsvermögensvergleich (`BVV.*`, context = the fiscal year). Amounts in EUR, `decimals="2"`. The
   full shell's GuV tree holds both the Gesamt- and the Umsatzkostenverfahren; as in ERiC's GmbH example
-  (GKV), the UKV Mussfelder are sent as NIL.
+  (GKV), the UKV Mussfelder are sent as NIL. The Mussfelder of the other report parts of the shell are
+  sent as NIL too (ERiC rule 170155092 asks for them whether or not the part is announced): the
+  Ergebnisverwendung (`incomeUse.*`), the Kapitalkontenentwicklung (`kke`), the **steuerliche
+  Gewinnermittlung** (`fpl.*`), its form for the Feststellungsverfahren (`fplgm.*`) and for special
+  cases (the detailed `is.*` positions the MicroBilG GuV does not carry).
+- **Steuerliche Gewinnermittlung (fpl).** `fpl = fpl.netIncome + fpl.additions − fpl.deductions +
+  fiscalCorrectonsPartPartnerships + additionDeductsTpl + fiscalCorrectonsTaxGroup` (calculation linkbase
+  determinationOfTaxableIncome). `fpl.netIncome` is the Jahresüberschuss/-fehlbetrag the computation
+  starts from (rule sheet: "Jahresfehlbetrag bzw. Jahresüberschuss im Berichtsbestandteil Steuerliche
+  Gewinnermittlung"; rules 170205069/170205080 tie it to the GuV result for sole traders and
+  partnerships), `fpl` the steuerliche Gewinn after additions such as the Gewerbesteuer (§ 4 Abs. 5b EStG,
+  `fpl.additions.tradeTaxEStG4_5b`). None of these positions is marked for the legal form KSt, and ERiC
+  refuses a value on them for a corporation (170185125, "rechtsformfremd"; SGE may not be announced
+  either): a corporation sends them all as NIL, and its steuerliche Gewinn (the result plus the
+  non-deductible Gewerbesteuer of the year and of earlier years, Körperschaftsteuer, fines, ...) belongs in
+  the KSt return.
+  The generator refuses a value on any position not marked for corporations. Five fpl positions ERiC
+  holds not valid for 2025 (170155119; the dates are inside ERiC, not in the taxonomy) are left out
+  (`ERIC_NOT_VALID`), as ERiC's GmbH example leaves them out.
+- **Anlagenspiegel (brutto).** Required for every fiscal year beginning after 31.12.2016 (170405045,
+  satisfied by any fact of the table). Sent as one NIL fact on its total (`all`) in a context with the
+  dimensions `dim_changes.nt.ass.gross = bs.ass.fixAss` and `dim_taxTrans = dim_taxBal`, exactly as
+  ERiC's 6.8 GmbH example does although that company has fixed assets. A table with values (cost,
+  additions, disposals, accumulated depreciation per position) would need data the ledger interface does
+  not give; the cross-checks 170185133–170185137 apply only to tables with values.
 - **Kontennachweis** (optional): `de-gaap-ci:detailedInformation.accountBalances` tuples, one per
   account with a balance: `positionName` (the position as a QName, `de-gaap-ci:<element>`),
   `accountNumber`, `accountDescription`, `amount` (the account's share of the position, in the
@@ -105,7 +132,10 @@ How the figures are made (`ebilanz_figures`):
    `EBILANZ_ONLY_CORPORATION_MUSSFELDER = False` (the default) that includes the partnership-only ones
    and those not permitted in the declared balance sheet, as ERiC's own 6.8 example of a GmbH does
    (HandelsbilanzLandwirt_GmbH.xml, listed as valid in ERiC's E-Bilanz_Taxonomie_6_8.pdf, ch. 5).
-   A *value* on a position the declared Bilanzierungsstandard does not permit is always refused.
+   A *value* on a position the declared Bilanzierungsstandard does not permit is always refused, and so
+   is a value on a position the taxonomy does not mark for corporations (170185125). Not sent: the
+   primary items of a dimensional table (column `dimensional` of the extract) and the positions ERiC
+   holds not valid for the year (`ERIC_NOT_VALID`, 170155119).
 
 **Tax balance sheet = commercial balance sheet (HAOE).** Declare HAOE only when nothing is valued
 differently for tax (no § 6b reserve, no special depreciation, no provision the tax law forbids);
@@ -177,8 +207,21 @@ Leitfaden, not read); and a 6.10 extract.
 `python3 -I validate.py <E-Bilanz.xbrl> [--taxonomy <unzipped 6.8 folder>]` — independent of the
 generator; checks well-formedness, every element name (extract; with `--taxonomy` the full .xsd files),
 the GCD tuples' content and order against the schema, nil only where nillable, period type against
-context, EUR/decimals, every calculation of the taxonomy, every Mussfeld present, Aktiva = Passiva,
-GuV result = Bilanz result, and ERiC's BVV rules 170205066, 170405110, 170405114, 170405164.
+context, EUR/decimals, every calculation of the taxonomy (the fpl tree included), every Mussfeld of every
+report part present (170155092) and none ERiC holds not valid (170155119), every GCD Mussfeld present, no
+value a corporation may not send (170185125), an Anlagenspiegel fact in its table's context (170405045),
+table positions only in dimensional contexts, `fpl.netIncome` = GuV result where it has a value
+(170205069), Aktiva = Passiva, GuV result = Bilanz result, ERiC's BVV rules 170205066, 170405109,
+170405110, 170405114, 170405164, and the Kontennachweis rules 170195097–170195103.
+
+### 4a. What ERiC 45 answered (December 2026)
+
+ERiC **stops after 20 messages**: a run's list is complete only when it holds fewer than 20. The first
+run on a company's 2025 file of 0.2.0 named 20 fpl Mussfelder; behind them were the Mussfelder of the
+Feststellungsverfahren (fplgm), the Ergebnisverwendung, nine GCD Mussfelder for partnerships, five
+positions ERiC holds not valid for 2025, the missing Anlagenspiegel (170405045), and, once the fpl was
+filled as a test, that a corporation may not fill it (170185125). 0.2.1 answers all of them; ERiC returns
+0 (valid, no hints) for that company's 2025 file, the fixture companies and every scenario below.
 
 The Mussfeld check uses the same rule and extract as the generator: it guards against regressions, it
 is not independent proof. Only ERiC can check the Finanzverwaltung's own plausibility rules, the exact
@@ -218,8 +261,8 @@ before any send**.
 
 | File | What |
 |---|---|
-| `taxonomy-6.8.csv` | extract of the taxonomy (Bilanz, GuV nach MicroBilG, BVV; fiscal view): element, calculation parent and weight, presentation parent, balance, period, requirement (M, MK, S, R), legalFormKSt, notPermittedFor, abstract, nillable, type, label |
-| `taxonomy-6.8-gkv.csv` | the same for the full fiscal shell (Bilanz, full GuV, BVV), `taxonomy.py --full` |
+| `taxonomy-6.8.csv` | extract of the taxonomy (Bilanz, GuV nach MicroBilG, BVV, then EV, KKE, SGE, SGEP, SGEB and the Anhang; fiscal view): element, part, calculation parent and weight, presentation parent, balance, period, requirement (M, MK, S, R), legalFormKSt, notPermittedFor, abstract, nillable, type, label, dimensional |
+| `taxonomy-6.8-gkv.csv` | the same for the full fiscal shell (Bilanz, full GuV, BVV, the other parts), `taxonomy.py --full` |
 | `gcd-6.8.csv` | extract of the GCD module: substitution group, type, nillable, tuple content model, requirement |
 | `mapping-skr03.csv` | SKR03 account → taxonomy position, with the reason |
 | `taxonomy.py` | regenerates the two extracts from the download |
@@ -239,22 +282,75 @@ before any send**.
 
 ## 8. Open questions and risks
 
-- **NIL rule for 6.8.** The default follows ERiC's own GmbH example and sends every Mussfeld as NIL,
-  partnership-only ones included. If ERiC objects, `EBILANZ_ONLY_CORPORATION_MUSSFELDER = True` sends
-  only those for corporations and permitted in the declared balance sheet (validate with
-  `--corporation-only`), or switch to taxonomy 6.9, where the legal-form rule is documented.
-- **HAOE and the not-permitted positions**: whether ERiC treats HAOE like a tax balance sheet here is
-  to be seen in its validation; AO is the fallback.
-- **Report part for the micro GuV**: `GuVMicroBilG` declared as included and `GuV` as not; to be
-  confirmed by ERiC.
-- **Vorsteuer netted into the VAT liability** (SKR03 1571–1576 → `theroffTax.vat`), as many micro
-  accounts show it; ERiC may answer with a hint.
-- **Kontennachweis** is optional in 6.8 and sent only with `kontennachweis,yes`; its form follows ERiC's
-  example and rules (section 3b), but no ERiC run has confirmed it yet.
-- **Full GuV**: the report part GuV, the reportedSizeClassIs (M for a small or medium company, also for a
-  Kleinstkapitalgesellschaft that files the full GuV) and the NIL of every UKV Mussfeld are to be
-  confirmed by ERiC.
+- **Settled by ERiC 45 (0.2.1):** the NIL rule (every Mussfeld of every report part, partnership-only
+  ones included, as NIL), HAOE with the not-permitted positions as NIL, the report part `GuVMicroBilG`,
+  the Vorsteuer netted into the VAT liability, the Kontennachweis (both GuV forms), and the full GuV with
+  reportedSizeClassIs M and the UKV Mussfelder as NIL: ERiC answers 0 without hints.
+- **Anlagenspiegel without values.** ERiC accepts it (and its own GmbH example does it), but the
+  Finanzverwaltung may still ask for the table; filling it needs the asset register (cost, additions,
+  disposals, accumulated depreciation per position) through a new ledger method.
+- **ERiC's validity dates** for the five positions of `ERIC_NOT_VALID` are not published; a later ERiC or
+  taxonomy may change them (ERiC then names the position, 170155119 or 170155092).
 - Only Berlin's Steuernummer conversion is implemented; elsewhere give the 13-digit ELSTER form. ERiC's
   `EricMakeElsterStnr` (`eric_send.py info`) confirms either.
 - ERiC's messages may concern details no public source documents; that is why the first transmission
   is a test.
+
+## 9. Scenario matrix and the tests that cover it
+
+`python3 -m unittest test_ebilanz` runs all of it; with `ERIC_HOME` and `EBILANZ_HERSTELLER_ID` set, ERiC
+validates every fixture company and every scenario (`EricCompaniesTests`, `EricValidationTests`; it never
+sends), and with `EBILANZ_TAXONOMY_DIR` validate.py checks the fixtures against the full schema files.
+Tests are `Class.test` in `test_ebilanz.py`; a scenario named in quotes is a row of `SCENARIOS`, run by
+`ScenarioTests.test_every_scenario_ties_validates_and_repeats` and by ERiC.
+
+| Dimension | Case | Test |
+|---|---|---|
+| Result | profit | ThreeCompaniesTests.test_a_trading_gmbh_with_stock_staff_and_a_profit; "profit, positive equity, MicroBilG, GmbH" |
+| | loss | ThreeCompaniesTests.test_a_service_ug_with_a_loss_and_its_capital_paid_in; "loss, uncovered deficit, UG, capital paid in" |
+| | zero | "zero result"; ScenarioTests.test_what_each_scenario_shows |
+| Equity | positive | CalculationAndFormatTests.test_every_total_is_the_weighted_sum_of_its_parts_in_a_profit_year |
+| | negative (uncovered deficit) | BetriebsvermoegensvergleichTests.test_a_loss_year_with_an_uncovered_deficit; CalculationAndFormatTests...with_a_negative_equity |
+| | exactly zero | "equity exactly zero" |
+| Legal form | GmbH, UG | the three companies; LegalFormAndStammdatenTests.test_common_spellings_map_to_the_gcd_codes |
+| | AG | "AG, medium size, full GuV" |
+| | refused form | LegalFormAndStammdatenTests.test_an_unknown_or_non_corporate_form_is_refused_with_the_allowed_ones |
+| GuV form | MicroBilG / GKV | the trading GmbH / the small GmbH; LegalFormAndStammdatenTests.test_size_class_and_guv_form; test_a_line_of_the_other_guv_form_is_refused |
+| Size class | micro / small / medium | trading GmbH / small GmbH / "AG, medium size, full GuV" |
+| Report status | preliminary (V) | GcdTests.test_master_data_of_a_draft |
+| | final (E), needs adoption | GcdTests.test_master_data_of_the_final_file; GeneratorTests.test_a_final_e_bilanz_needs_the_adopted_accounts; "final file (E) after adoption" |
+| Transmission | Testmerker vs production | EnvelopeTests.test_the_envelope_carries_the_testmerker_unless_production |
+| Equity movements | none | trading GmbH |
+| | capital paid in | EquityMovementTests.test_capital_paid_in_during_the_year |
+| | capital increase | EquityMovementTests.test_a_capital_increase_with_a_premium |
+| | reduction / repayment | "capital repaid from the Kapitalrücklage" |
+| | distribution | EquityMovementTests.test_a_distribution |
+| | unclassifiable, refused | EquityMovementTests.test_a_movement_that_cannot_be_classified_is_refused; test_reserves_rising_within_the_year_are_refused |
+| fpl | no additions/deductions | FplTests.test_fpl_net_income_is_nil_without_and_with_non_deductible_expenses (service UG) |
+| | non-deductible GewSt (4320, 2281), KSt/Soli, fines, Bewirtung | same test (trading GmbH with 2281); "revenue mix, prior-year taxes, fines, non-deductibles" |
+| | every fpl Mussfeld, both GuV forms; the 20 ERiC named | FplTests.test_every_fpl_mussfeld_is_sent_as_nil_in_both_guv_forms; test_the_twenty_positions_eric_reported_are_sent |
+| | tree adds up, starts from the result | FplTests.test_the_fpl_tree_in_both_extracts; test_the_fpl_tree_foots_and_starts_from_the_result |
+| | value refused for a corporation | FplTests.test_a_value_on_a_position_not_for_corporations_is_refused; test_a_corporation_may_not_fill_the_fpl |
+| | tax-free income (§ 8b KStG, DBA) / investment deduction (§ 7g) | an fpl position lies outside every line of the Jahresabschluss, so no account can be mapped to it (FplTests.test_a_value_on_a_position_not_for_corporations_is_refused); the income itself goes to its GuV position (MappingTests.test_every_default_line_is_a_usable_position_in_both_guv_forms) and the fpl deductions, the § 7g ones included, are NIL (FplTests.test_every_fpl_mussfeld_is_sent_as_nil_in_both_guv_forms). A corporation corrects them in its KSt return |
+| Mapping | default only / overrides | MappingTests.test_the_company_overrides_win; test_mapping_overrides_from_the_stammdaten |
+| | unmapped / deliberately unmapped, refused | GeneratorTests.test_an_account_without_a_mapping_is_refused; MappingTests.test_a_deliberately_unmapped_account_is_refused_with_its_reason |
+| | outside its line, refused | GeneratorTests.test_a_mapping_outside_the_accounts_jahresabschluss_line_is_refused |
+| | range vs exact; overlapping ranges refused | MappingTests.test_an_exact_line_beats_a_narrow_range_beats_a_wide_range; test_overlapping_ranges_and_doubles_are_refused |
+| | every default line usable in both GuV forms | MappingTests.test_every_default_line_is_a_usable_position_in_both_guv_forms |
+| Revenue mix | 19 %, 7 %, EU, Drittland, § 13b, tax-free § 4 Nr. 8 | trading GmbH, service UG; "revenue mix, prior-year taxes, fines, non-deductibles" |
+| | stock and Bestandsveränderungen; staff; interest income/expense; prior-year taxes | trading GmbH, small GmbH; the revenue-mix scenario |
+| Kontennachweis | on (GKV and MicroBilG) / off | small GmbH; "Kontennachweis with the MicroBilG GuV"; the others |
+| Stammdaten | every required key missing, by name | ScenarioTests.test_every_required_stammdaten_key_is_refused_by_name; GeneratorTests.test_missing_stammdaten_are_refused |
+| | Steuernummer Berlin / another Land | GeneratorTests.test_the_berlin_steuernummer_in_its_13_digit_form; "Berlin Steuernummer"; Bayern in every company |
+| | DatenLieferant too long, refused | EnvelopeTests.test_the_datenlieferant |
+| File form | determinism, round trip | DeterminismAndRoundTripTests; ScenarioTests (each scenario twice) |
+| | calculation trees, contexts, units, decimals | CalculationAndFormatTests |
+| | no duplicates; every Mussfeld once | PermittedAndMussfeldTests.test_every_mussfeld_is_present_once |
+| | not-permitted positions NIL only | PermittedAndMussfeldTests.test_not_permitted_and_partnership_mussfelder_are_nil_only; test_a_value_on_a_not_permitted_position_is_refused |
+| | Anlagenspiegel in its table context | CalculationAndFormatTests.test_contexts_units_and_decimals; ValidateNegativeTests |
+| validate.py | each check broken once: 170155092 (fpl, EV, fplgm, Bilanz, GCD, report parts), 170155119, 170185125, 170405045, table context both ways, 170205066, 170405109, 170405110, 170405114, 170405164, 170195097, 170195098, 170195099, 170195101, 170195102, KS announced without entries and entries without KS, Kontennachweis order, amount and sum, calculation, total missing though parts reported, Aktiva/Passiva, GuV result vs Bilanz result, EUR, decimals, context, duplicate, unknown element, element outside both modules, not permitted, GCD: unknown element, item with children, wrong context, tuple content, sequence, accounting standard not understood | ValidateNegativeTests.test_each_rule_catches_its_break (43 cases); test_the_fixtures_are_clean |
+| | nil on a non-nillable element | not testable on 6.8: every position and GCD item of the extracts is nillable (asserted in the same test) |
+| eric_send | no library, no HerstellerID, no --i-mean-it, no certificate, PIN never logged, envelope fields | EricWithoutLibraryTests; EnvelopeTests |
+| ERiC (optional) | every company, every scenario, the base fixture: 0 or 610001003 | EricCompaniesTests; EricValidationTests |
+| Extracts | name their source; mapping names only taxonomy positions | ExtractTests |
+| Not testable without ELSTER | a real or test **send** (needs the certificate and PIN; never done by tests); ERiC's server-side checks after transmission | documented in section 7 |

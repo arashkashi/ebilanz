@@ -16,7 +16,7 @@ object with six methods, below) and a Stammdaten CSV, and writes the files it re
 | `validate.py` | checks an instance as far as is possible without ERiC (independent of the generator) |
 | `eric_send.py` | the ELSTER envelope and ERiC via ctypes: `info`, `envelope`, `validate`, `send` |
 | `taxonomy.py` | regenerates the two taxonomy extracts from the official download |
-| `taxonomy-6.8.csv`, `taxonomy-6.8-gkv.csv`, `gcd-6.8.csv` | extracts of the HGB taxonomy 6.8: the fiscal MicroBilG shell and the full fiscal shell (Bilanz, GuV, BVV), and the GCD module |
+| `taxonomy-6.8.csv`, `taxonomy-6.8-gkv.csv`, `gcd-6.8.csv` | extracts of the HGB taxonomy 6.8: the fiscal MicroBilG shell and the full fiscal shell (Bilanz, GuV, BVV and the other report parts whose Mussfelder ERiC asks for), and the GCD module |
 | `mapping-skr03.csv` | the default chart mapping: SKR03 accounts and ranges → taxonomy position |
 | `test_ebilanz.py` | tests on fictitious companies |
 | `docs.md` | the rules, the sources, what the file contains, ERiC, open questions |
