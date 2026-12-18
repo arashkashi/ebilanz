@@ -728,18 +728,46 @@ SMALL_GMBH = balanced({
     "4510": ("Kfz-Steuer", "GKV16", "aufwand", D("0"), D("300.00")),
 })
 
+# An Einzelkaufmann (e.K.): the owner's capital 5.000, Privatentnahmen 2.000, Privateinlagen 500; sales
+# 10.000, depreciation 400, Gewerbesteuer 300 and non-deductible Bewirtung 100: a result of 9.200 and a
+# steuerlicher Gewinn of 9.600. The engine's short GuV lines (G1-G9) in the full GuV.
+TRADER_EK = balanced({
+    "0420": ("Büroeinrichtung", "A.II", "aktiva", D("0.00"), D("800.00")),
+    "1200": ("Bank", "B.IV", "aktiva", D("0"), D("0")),
+    "0881": ("Kapital", "P.A.K", "passiva", D("-5000.00"), D("-5000.00")),
+    "1801": ("Privatentnahmen allgemein", "P.A.K", "passiva", D("0.00"), D("2000.00")),
+    "1891": ("Privateinlagen", "P.A.K", "passiva", D("0.00"), D("-500.00")),
+    "1576": ("Vorsteuer 19 %", "P.C2", "passiva", D("0.00"), D("228.00")),
+    "1776": ("Umsatzsteuer 19 %", "P.C2", "passiva", D("0.00"), D("-1900.00")),
+    "8400": ("Erlöse 19 %", "G1", "ertrag", D("0"), D("-10000.00")),
+    "4830": ("Abschreibungen", "G5", "aufwand", D("0"), D("400.00")),
+    "4654": ("Nicht abzugsfähige Bewirtungskosten", "G6", "aufwand", D("0"), D("100.00")),
+    "4320": ("Gewerbesteuer", "G8", "aufwand", D("0"), D("300.00")),
+})
+TRADER_EK_ADDITIONS = {"fpl.additions.tradeTaxEStG4_5b": D("300.00"),
+                       "fpl.additions.nonDeductableExpEStG4_5EStG4_7": D("100.00")}
+SOLE_OWNER = dict(shareholder_name="", shareholder_legal_status="", shareholder_share="", register_number="HRA 000001")
+
 COMPANIES = {
     "trading GmbH": (TRADING_GMBH, stammdaten("Muster Handels GmbH", "GmbH")),
     "service UG": (SERVICE_UG, stammdaten("Muster Service UG (haftungsbeschränkt)", "UG (haftungsbeschränkt)")),
     "small GmbH": (SMALL_GMBH, stammdaten("Muster Technik GmbH", "gmbh", size_class="klein", kontennachweis="ja")),
 }
+# The sole owners: not in COMPANIES, whose tests are a corporation's, but in EricCompaniesTests too.
+SOLE_OWNERS = {
+    "trader e.K.": (TRADER_EK, stammdaten("Erika Muster e.K.", "e.K.", **SOLE_OWNER)),
+    "freelancer": (TRADER_EK, stammdaten("Erika Muster", "Freiberufler", income_classification="selfEmployment",
+                                         **{**SOLE_OWNER, "register_number": ""})),
+}
 
 
 class GenericFixture(Fixture):
-    def company(self, name, accounts=None, stamm=None, movements=None, today=TODAY):
-        default_accounts, default_stamm = COMPANIES[name]
+    def company(self, name, accounts=None, stamm=None, movements=None, today=TODAY, additions=None):
+        default_accounts, default_stamm = {**COMPANIES, **SOLE_OWNERS}[name]
         path = self.write(f"{name}.csv", stamm or default_stamm)
         ledger = GenericLedger(accounts or default_accounts, movements=movements)
+        if name in SOLE_OWNERS:
+            ledger.fiscal_additions = lambda year: TRADER_EK_ADDITIONS if additions is None else additions
         return ebilanz.generate(ledger, 2025, path, preliminary=True, today=today), ledger
 
     def company_refusal(self, name, **kw):
@@ -924,7 +952,7 @@ class LegalFormAndStammdatenTests(GenericFixture):
             self.assertEqual(row["kst"], "1", code)
 
     def test_an_unknown_or_non_corporate_form_is_refused_with_the_allowed_ones(self):
-        for spelling in ("KG", "GmbH & Co. KG", "Einzelunternehmen", "Verein"):
+        for spelling in ("KG", "GmbH & Co. KG", "Verein"):
             message = self.company_refusal("trading GmbH", stamm=stammdaten("X", spelling))
             self.assertIn("legal_status", message)
             self.assertIn("GMBH, gGMBH, UG, AG", message)
@@ -948,6 +976,88 @@ class LegalFormAndStammdatenTests(GenericFixture):
         message = self.company_refusal("trading GmbH", stamm=stammdaten("X", "GmbH", size_class="KK"))
         self.assertIn("does not know", message)
         self.assertIn("GKV1", message)
+
+
+class SoleOwnerTests(GenericFixture):
+    """An Einzelkaufmann and a Freiberufler on the Bilanz: legal form, equity, Gewinnermittlung, Stammdaten."""
+
+    def test_the_spellings_of_a_sole_owners_form(self):
+        for spelling, code in (("e.K.", "EU"), ("Einzelkaufmann", "EU"), ("e.Kfr.", "EUF"), ("Einzelkauffrau", "EUF"),
+                               ("Einzelunternehmen", "EUN"), ("Freiberufler", "FB")):
+            self.assertEqual(ebilanz.legal_form(spelling), code, spelling)
+
+    def test_every_sole_owner_code_is_an_einzelunternehmen_in_the_gcd_module(self):
+        gcd = ebilanz.ebilanz_taxonomy(2025)[3]
+        for code in ebilanz.SOLE_OWNER_FORMS:
+            self.assertIn(f"genInfo.company.id.legalStatus.legalStatus.{code}", gcd)
+            self.assertEqual(gcd[f"genInfo.company.id.legalStatus.legalStatus.{code}"]["eu"], "1", code)
+
+    def test_the_equity_is_the_owners_capital_account(self):
+        (xml, md, f), ledger = self.company("trader e.K.")
+        v = f["values"]
+        p = "bs.eqLiab.equity.subscribed.privateAccountSP"
+        # 5.000 capital, 500 Einlagen, 2.000 Entnahmen, 9.200 result: 12.700
+        self.assertEqual((v[f"{p}.beginYear"], v[f"{p}.incomeUseDeposits"], v[f"{p}.incomeUseWithdrawals"], v[f"{p}.netIncome"]),
+                         (D("5000.00"), D("500.00"), D("2000.00"), D("9200.00")))
+        self.assertEqual((v[p], v["bs.eqLiab.equity"]), (D("12700.00"), D("12700.00")))
+        self.assertNotIn("bs.eqLiab.equity.netIncome", v)
+        # bank: 5.000 + 10.000 + 1.900 - 1.200 - 228 - 100 - 300 - 2.000 + 500 = 13.572; computer 800: Aktiva 14.372
+        self.assertEqual((v["bs.ass"], v["bs.eqLiab"]), (D("14372.00"), D("14372.00")))     # 12.700 + VAT 1.672
+        self.assertEqual(v["is.netIncome"], D("9200.00"))
+
+    def test_the_betriebsvermoegensvergleich_counts_the_privat_accounts(self):
+        (_, _, f), _ = self.company("trader e.K.")
+        v = f["values"]
+        self.assertEqual((f["contributions"], f["withdrawals"]), (D("500.00"), D("2000.00")))
+        # 12.700 - 5.000 + 2.000 Entnahmen - 500 Einlagen = 9.200
+        self.assertEqual((v["BVV.profitLoss.assetsCurrentYear"], v["BVV.profitLoss.assetsPreviousYear.assets"],
+                          v["BVV.profitLoss"]), (D("12700.00"), D("5000.00"), D("9200.00")))
+
+    def test_the_steuerliche_gewinnermittlung_adds_back_what_is_not_deductible(self):
+        (xml, md, f), _ = self.company("trader e.K.")
+        v = f["values"]
+        self.assertEqual((v["fpl.netIncome"], v["fpl.additions"], v["fpl"]), (D("9200.00"), D("400.00"), D("9600.00")))
+        facts, nils, _, _ = parse(xml)
+        self.assertEqual(facts["fpl.additions.tradeTaxEStG4_5b"], D("300.00"))
+        self.assertIn("steuerlicher Gewinn 9.600,00", md)
+
+    def test_the_stammdaten_have_no_shareholder_and_announce_the_gewinnermittlung(self):
+        (xml, _, _), _ = self.company("trader e.K.")
+        self.assertIn("legalStatus.legalStatus.EU ", xml)
+        # the shareholder tuple ERiC asks for whatever the form: every fact in it without a value
+        shareholder = re.search(r"<de-gcd:genInfo.company.id.shareholder>(.*?)</de-gcd:genInfo.company.id.shareholder>",
+                                xml, re.S).group(1)
+        self.assertNotRegex(shareholder, r'contextRef="D"(?: unitRef="PURE")?>[^<]')
+        self.assertNotIn("Max Muster", xml)
+        self.assertNotIn("sizeClass", xml)
+        self.assertRegex(xml, r'reportElements\.SGE contextRef="D"/>')
+        self.assertEqual(validate.validate(self.write("ek.xbrl", xml))[0], [])
+
+    def test_a_freelancer_is_fb_with_income_from_self_employment(self):
+        (xml, _, f), _ = self.company("freelancer")
+        self.assertIn("legalStatus.legalStatus.FB ", xml)
+        self.assertIn("incomeClassification.selfEmployment", xml)
+        self.assertEqual(validate.validate(self.write("fb.xbrl", xml))[0], [])
+
+    def test_what_a_sole_owner_does_not_have_is_refused(self):
+        with_shareholder = stammdaten("Erika Muster e.K.", "e.K.")
+        self.assertIn("has no shareholder", self.company_refusal("trader e.K.", stamm=with_shareholder))
+        micro = stammdaten("Erika Muster e.K.", "e.K.", income_statement="microbilg", **SOLE_OWNER)
+        self.assertIn("full GuV", self.company_refusal("trader e.K.", stamm=micro))
+        sized = stammdaten("Erika Muster e.K.", "e.K.", size_class="klein", **SOLE_OWNER)
+        self.assertIn("no size class", self.company_refusal("trader e.K.", stamm=sized))
+
+    def test_a_negative_capital_is_refused_as_not_built(self):
+        poor = balanced({**TRADER_EK, "1801": ("Privatentnahmen allgemein", "P.A.K", "passiva", D("0.00"), D("20000.00"))})
+        self.assertIn("not built yet", self.company_refusal("trader e.K.", accounts=poor))
+
+    def test_an_addition_outside_the_gewinnermittlung_is_refused(self):
+        message = self.company_refusal("trader e.K.", additions={"bs.ass": D("1.00")})
+        self.assertIn("not below fpl.additions", message)
+
+    def test_a_capital_account_moving_beside_the_privat_accounts_is_refused(self):
+        moved = balanced({**TRADER_EK, "0881": ("Kapital", "P.A.K", "passiva", D("-5000.00"), D("-6000.00"))})
+        self.assertIn("book the year's Einlagen and Entnahmen on the Privat accounts", self.company_refusal("trader e.K.", accounts=moved))
 
 
 class MappingTests(GenericFixture):
@@ -1473,13 +1583,16 @@ class EricCompaniesTests(GenericFixture):
     def eric(self, name, **kw):
         (xml, _, _), _ = self.company(name, **kw)
         path = self.write(f"{name}.xbrl", xml)
-        stamm = self.write(f"{name}-eric.csv", kw.get("stamm") or COMPANIES[name][1])
+        stamm = self.write(f"{name}-eric.csv", self.eric_stammdaten(name, kw))
         with mock.patch.object(eric_send.getpass, "getpass", side_effect=AssertionError("PIN asked")):
             return eric_send.main(["validate", str(path), "--stammdaten", str(stamm),
                                    "--hersteller-id", os.environ["EBILANZ_HERSTELLER_ID"]])
 
+    def eric_stammdaten(self, name, kw):
+        return kw.get("stamm") or {**COMPANIES, **SOLE_OWNERS}[name][1]
+
     def test_eric_validates_every_fixture_company(self):
-        for name in COMPANIES:
+        for name in list(COMPANIES) + list(SOLE_OWNERS):
             with self.subTest(name):
                 self.assertIn(self.eric(name), ERIC_ACCEPTS)
 

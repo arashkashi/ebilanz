@@ -50,6 +50,8 @@ from pathlib import Path
 XBRLI = "http://www.xbrl.org/2003/instance"
 XSI = "{http://www.w3.org/2001/XMLSchema-instance}nil"
 HERE = Path(__file__).resolve().parent          # the taxonomy extracts live beside this script
+# The GCD legal forms of a sole owner's business (Einzelkaufmann, -kauffrau, Einzelunternehmen, freie Berufe).
+SOLE_OWNER_FORMS = ("EU", "EUF", "EUN", "FB")
 NOT_PERMITTED = {"HAOE": {"steuerlich", "handelsrechtlich"}, "AO": {"steuerlich"}, "HGBM": {"handelsrechtlich"}}
 ALWAYS_EXCLUDED = {"Einreichung an Finanzverwaltung"}
 # The shell an instance names -> (the extract beside this script, the root of its GuV).
@@ -268,9 +270,11 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     errors += [f"{n} carries a value but is not for a corporation / not permitted in a {standard} balance sheet" for n in not_allowed]
     legal = next((n.rsplit(".", 1)[1] for n in present_gcd if n.startswith("genInfo.company.id.legalStatus.legalStatus.")), None)
     corporation = legal is not None and gcd.get(f"genInfo.company.id.legalStatus.legalStatus.{legal}", {}).get("kst") == "1"
-    if corporation:
-        foreign = [n for n in facts if gaap[n]["kst"] != "1"] + \
-                  [n for n in sorted(gcd_values) if gcd[n]["kst"] != "1" and gcd[n]["substitution"] != "tuple"]
+    # A sole owner's business (legal form EU, EUF, EUN, FB: the taxonomy's legalFormEU) is held to its own column.
+    column = "kst" if corporation else "eu" if legal in SOLE_OWNER_FORMS else None
+    if column:
+        foreign = [n for n in facts if gaap[n][column] != "1"] + \
+                  [n for n in sorted(gcd_values) if gcd[n][column] != "1" and gcd[n]["substitution"] != "tuple"]
         errors += [f"{n} carries a value but is not for the legal form {legal} (rechtsformfremd, ERiC 170185125)" for n in foreign]
     if not any(d.get(ANLAGENSPIEGEL_DIMENSION) for _, d, _ in table_facts):
         errors.append("no fact of the Anlagenspiegel (brutto) is sent (ERiC 170405045)")
@@ -278,8 +282,9 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
     # 9. the two statements agree
     if facts.get("bs.ass") != facts.get("bs.eqLiab"):
         errors.append(f"Aktiva {facts.get('bs.ass')} != Passiva {facts.get('bs.eqLiab')}")
-    if facts.get(result_root) != facts.get("bs.eqLiab.equity.netIncome"):
-        errors.append(f"GuV result {facts.get(result_root)} != Bilanz result {facts.get('bs.eqLiab.equity.netIncome')}")
+    in_bilanz = "bs.eqLiab.equity.subscribed.privateAccountSP.netIncome" if legal in SOLE_OWNER_FORMS else "bs.eqLiab.equity.netIncome"
+    if facts.get(result_root) != facts.get(in_bilanz):
+        errors.append(f"GuV result {facts.get(result_root)} != Bilanz result {facts.get(in_bilanz)}")
     # 10. ERiC's Betriebsvermögensvergleich rules
     announced = {local(e.tag)[1].rsplit(".", 1)[1] for e in root.iter()
                  if local(e.tag)[1].startswith("genInfo.report.id.reportElement.reportElements.") and e.get(XSI) != "true"}
