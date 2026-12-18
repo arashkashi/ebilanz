@@ -31,7 +31,8 @@ taxonomy files themselves are not committed; this script writes small CSV extrac
 
                                      each in the fiscal (steuerliche) view: its calculation parent and
                                      weight, balance side, period type, the fiscal requirement
-                                     (Mussfeld ...), whether it counts for corporations (KSt),
+                                     (Mussfeld ...), whether it counts for corporations (KSt)
+                                     and for an Einzelunternehmen (EU),
                                      for which balance sheet it is not permitted, nillable, type,
                                      its short German label (terse60), and whether it is a primary
                                      item of a dimensional table (reported only in a context that
@@ -235,7 +236,8 @@ def row(gaap_schema, parent, dimensional, get, r, part, name, pres_parent, prefi
     s = gaap_schema[name]
     return {"element": name, "part": part, "parent": calc_parent, "weight": weight, "pres_parent": pres_parent,
             "balance": get(r, "balance"), "period": s["period"], "requirement": REQUIREMENT[requirement],
-            "kst": "1" if get(r, "legalFormKSt") == "true" else "", "not_permitted": get(r, "notPermittedFor"),
+            "kst": "1" if get(r, "legalFormKSt") == "true" else "",
+            "eu": "1" if get(r, "legalFormEU") == "true" else "", "not_permitted": get(r, "notPermittedFor"),
             "abstract": s["abstract"], "nillable": s["nillable"], "type": s["type"],
             "label": get(r, "terse60 de") or get(r, "standard de"),
             "dimensional": "1" if name in dimensional else ""}
@@ -266,17 +268,20 @@ def extract(taxonomy_dir, micro_xlsx, gcd_xlsx, version="6.8", out_dir=None, ful
         name = get(r, "name")
         if name and name not in attrs:
             attrs[name] = (REQUIREMENT.get(get(r, "fiscalRequirement"), get(r, "fiscalRequirement")),
-                           "1" if get(r, "legalFormKSt") == "true" else "", get(r, "standard de"))
+                           "1" if get(r, "legalFormKSt") == "true" else "",
+                           "1" if get(r, "legalFormEU") == "true" else "", get(r, "standard de"))
     gcd_path = out_dir / f"gcd-{version}.csv"
     with open(gcd_path, "w", newline="", encoding="utf-8") as f:
         f.write(f"# GCD-Modul {version} ({stamp}), (c) XBRL Deutschland e.V., published on https://www.esteuer.de/ ; "
                 f"extracted by taxonomy.py from de-gcd-{stamp}.xsd and {Path(gcd_xlsx).name} "
                 f"sha256 {sha256(gcd_xlsx)}\n")
         w = csv.writer(f)
-        w.writerow(["element", "substitution", "type", "nillable", "period", "model", "children", "requirement", "kst", "label"])
+        w.writerow(["element", "substitution", "type", "nillable", "period", "model", "children", "requirement", "kst", "eu",
+                    "label"])
         for name, s in gcd_schema.items():
-            req, kst, label = attrs.get(name, ("", "", ""))
-            w.writerow([name, s["substitution"], s["type"], s["nillable"], s["period"], s["model"], s["children"], req, kst, label])
+            req, kst, eu, label = attrs.get(name, ("", "", "", ""))
+            w.writerow([name, s["substitution"], s["type"], s["nillable"], s["period"], s["model"], s["children"], req, kst, eu,
+                        label])
     return written + [gcd_path]
 
 
