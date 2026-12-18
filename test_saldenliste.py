@@ -12,8 +12,8 @@ from decimal import Decimal
 import ebilanz
 import saldenliste
 import validate
-from test_ebilanz import (COMPANIES, PROFIT_YEAR, SMALL_GMBH, TODAY, Fixture, GenericLedger, Ledger,
-                          loss_year)
+from test_ebilanz import (COMPANIES, PROFIT_YEAR, SMALL_GMBH, SOLE_OWNERS, TODAY, TRADER_EK, TRADER_EK_ADDITIONS,
+                          Fixture, GenericLedger, Ledger, loss_year)
 
 
 def csv_of(accounts):
@@ -46,6 +46,27 @@ class SaldenlisteTests(Fixture):
         stamm = self.write("small.csv", COMPANIES["small GmbH"][1])
         expected = ebilanz.generate(GenericLedger(SMALL_GMBH), 2025, stamm, preliminary=True, today=TODAY)[0]
         self.assertEqual(self.from_csv(SMALL_GMBH, stamm)[0], expected)
+
+    def test_an_einzelkaufmann_gives_the_same_file_as_the_ledger_interface(self):
+        stamm = self.write("ek.csv", SOLE_OWNERS["trader e.K."][1])
+        ledger = GenericLedger(TRADER_EK)
+        ledger.fiscal_additions = lambda year: TRADER_EK_ADDITIONS
+        expected = ebilanz.generate(ledger, 2025, stamm, preliminary=True, today=TODAY)[0]
+        path = self.write("saldenliste.csv", csv_of(TRADER_EK))
+        csv_ledger = saldenliste.SaldenlisteLedger(saldenliste.read_saldenliste(path), fiscal_additions=TRADER_EK_ADDITIONS)
+        self.assertEqual(ebilanz.generate(csv_ledger, 2025, stamm, preliminary=True, today=TODAY)[0], expected)
+
+    def test_the_command_takes_a_sole_owners_additions(self):
+        stamm = self.write("ek.csv", SOLE_OWNERS["trader e.K."][1])
+        path = self.write("saldenliste.csv", csv_of(TRADER_EK))
+        with contextlib.redirect_stdout(io.StringIO()):
+            saldenliste.main([str(path), str(stamm), "2025", "--out", str(self.tmp / "out"),
+                              "--fiscal-addition", "fpl.additions.tradeTaxEStG4_5b=300.00",
+                              "--fiscal-addition", "fpl.additions.nonDeductableExpEStG4_5EStG4_7=100.00"])
+        xml = (self.tmp / "out" / "E-Bilanz-2025.xbrl").read_text(encoding="utf-8")
+        self.assertIn('<de-gaap-ci:fpl contextRef="D" unitRef="EUR" decimals="2">9600.00<', xml)
+        with self.assertRaises(SystemExit):
+            saldenliste.main([str(path), str(stamm), "2025", "--fiscal-addition", "fpl.additions.tradeTaxEStG4_5b"])
 
     def test_the_final_file_carries_the_adoption_date(self):
         adopted = date(2026, 6, 30)

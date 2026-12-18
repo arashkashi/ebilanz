@@ -16,7 +16,10 @@ The CSV has one line per account (comma-separated, UTF-8, a header line):
   expenses positive, liabilities, equity and income negative. Both columns must each sum to zero. The
   openings of the equity accounts already carry last year's result (as DATEV's EB-Werte do).
 - `line` is the account's line in the Jahresabschluss, one of the codes README.md lists (A.II, B.IV, P.A.I,
-  P.C, G1 … G9 for the GuV nach MicroBilG, GKV1 … GKV16 for the full GuV).
+  P.C, G1 … G9 for the GuV nach MicroBilG, GKV1 … GKV16 for the full GuV). A sole owner's business
+  (legal_status e.K., Einzelunternehmen, Freiberufler) puts its capital and Privat accounts on P.A.K and may
+  keep G1 … G9; `--fiscal-addition` names what its steuerliche Gewinnermittlung adds back, e.g.
+  `--fiscal-addition fpl.additions.tradeTaxEStG4_5b=300.00` for the Gewerbesteuer (§ 4 Abs. 5b EStG).
 
 Without `--adopted` the file is marked vorläufig (preliminary); with the date the shareholders adopted the
 accounts it is endgültig. `--contributions` and `--distributions` give the year's Einlagen and
@@ -88,11 +91,13 @@ def amount(text, path, number):
 class SaldenlisteLedger:
     """The ledger interface of README.md over a trial balance: one year, the lines given per account."""
 
-    def __init__(self, accounts, adopted_on=None, contributions=None, distributions=None):
+    def __init__(self, accounts, adopted_on=None, contributions=None, distributions=None, fiscal_additions=None):
         self.accounts, self._adopted = accounts, adopted_on
         if contributions is not None or distributions is not None:
             movements = {"contributions": contributions or Decimal(0), "distributions": distributions or Decimal(0)}
             self.equity_movements = lambda year: movements
+        if fiscal_additions:
+            self.fiscal_additions = lambda year: dict(fiscal_additions)
 
     def trial_balance(self, year):
         return {number: Row(a.opening, a.closing) for number, a in self.accounts.items()}
@@ -143,9 +148,18 @@ def main(argv=None):
     p.add_argument("--adopted", type=date.fromisoformat, help="date the accounts were adopted (final file)")
     p.add_argument("--contributions", type=Decimal, help="the year's Einlagen, if the accounts cannot tell")
     p.add_argument("--distributions", type=Decimal, help="the year's Ausschüttungen/Entnahmen")
+    p.add_argument("--fiscal-addition", action="append", default=[], metavar="ELEMENT=AMOUNT",
+                   help="a sole owner's addition in the steuerliche Gewinnermittlung (fpl.additions...); repeatable")
     p.add_argument("--out", default=".", help="folder for the .xbrl and .md (default: here)")
     a = p.parse_args(argv)
-    ledger = SaldenlisteLedger(read_saldenliste(a.saldenliste), a.adopted, a.contributions, a.distributions)
+    additions = {}
+    for given in a.fiscal_addition:
+        element, _, amount = given.partition("=")
+        try:
+            additions[element.strip()] = Decimal(amount)
+        except InvalidOperation:
+            raise SystemExit(f"--fiscal-addition {given!r}: give ELEMENT=AMOUNT, e.g. fpl.additions.tradeTaxEStG4_5b=300.00")
+    ledger = SaldenlisteLedger(read_saldenliste(a.saldenliste), a.adopted, a.contributions, a.distributions, additions)
     xbrl, md, _ = ebilanz.generate(ledger, a.year, a.stammdaten, preliminary=a.adopted is None)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
