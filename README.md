@@ -1,7 +1,8 @@
 # ebilanz
 
-The E-Bilanz (§ 5b EStG) of a German Kapitalgesellschaft (GmbH, UG, AG, SE, ...) as an XBRL instance
-of the HGB taxonomy, made from the books of a bookkeeping program, checked without ERiC, and handed to
+The E-Bilanz (§ 5b EStG) of a German Kapitalgesellschaft (GmbH, UG, AG, SE, ...) or of a sole owner's
+business on the Bilanz (Einzelkaufmann, Einzelunternehmen, Freiberufler) as an XBRL instance of the HGB
+taxonomy, made from the books of a bookkeeping program, checked without ERiC, and handed to
 ERiC (ELSTER's library) for validation and transmission. The GuV is either the short form of a
 Kleinstkapitalgesellschaft (§ 275 Abs. 5 HGB, MicroBilG) or the full GuV nach dem
 Gesamtkostenverfahren (§ 275 Abs. 2 HGB) of a small, medium or large company; the account-level
@@ -48,9 +49,10 @@ validation and transmission. Python 3.9+, standard library only, nothing to inst
    `eric_send.py validate`, a test transmission, and only then the real one (section "Checking and
    sending" below; you need your ELSTER certificate and type its PIN when asked).
 
-Scope: Kapitalgesellschaften (GmbH, UG, AG, SE …), SKR03 mapping included (others via a mapping file),
-HGB taxonomy 6.8, the mandatory version for financial years up to 2025. Not for Einzelunternehmen,
-partnerships or the EÜR. A bookkeeping program can call the generator directly instead of
+Scope: Kapitalgesellschaften (GmbH, UG, AG, SE …) and sole owners on the Bilanz (section "A sole owner's
+business"), SKR03 mapping included (others via a mapping file), HGB taxonomy 6.8, the mandatory version for
+financial years up to 2025. Not for partnerships or the EÜR (an EÜR goes to the Finanzamt as the Anlage
+EÜR, not as an E-Bilanz). A bookkeeping program can call the generator directly instead of
 `saldenliste.py` (section "The interface").
 
 **No warranty.** This is not certified software and gives no tax advice. You are responsible for what you
@@ -75,6 +77,7 @@ its produced files. Every refusal is a `SystemExit` with the reason. `ledger` is
 | `account_name(account)` | its name, for messages |
 | `refuse_unless_clean(year, what)` | raises `SystemExit` unless the year's books pass every check (used for `preliminary=True`) |
 | `adopted_on(year)` | the date the shareholders adopted (festgestellt) the accounts; raises `SystemExit` if they have not (used for the final file) |
+| `fiscal_additions(year)` | *optional, a sole owner's*: `{element: Decimal}`, what the steuerliche Gewinnermittlung adds back to the result, each element below `fpl.additions` (e.g. `fpl.additions.tradeTaxEStG4_5b`, the Gewerbesteuer, § 4 Abs. 5b EStG; `fpl.additions.nonDeductableExpEStG4_5EStG4_7`) |
 | `equity_movements(year)` | *optional*: `{"contributions": Decimal, "distributions": Decimal}`, the year's Einlagen and Entnahmen/Ausschüttungen, for a year whose equity movements the accounts alone cannot classify (below) |
 
 The trial balance's openings of the equity accounts must already carry last year's result (as DATEV's
@@ -127,8 +130,25 @@ income_classification` (trade, selfEmployment, forestryAndAgriculture or other),
 
 `legal_status` accepts the GCD code or a common spelling, case-insensitively: GmbH → GMBH, gGmbH →
 gGMBH, UG / UG (haftungsbeschränkt) / Unternehmergesellschaft → UG, AG / Aktiengesellschaft → AG,
-gAG, SE, REIT-AG → REIT, Ltd → LTD, Komplementär-GmbH → KOG, RHRB (foreign law, HRB). Anything else
-(a partnership, an Einzelunternehmen, a KGaA) is refused with the list.
+gAG, SE, REIT-AG → REIT, Ltd → LTD, Komplementär-GmbH → KOG, RHRB (foreign law, HRB); for a sole owner
+e.K. / Einzelkaufmann → EU, e.Kfr. / Einzelkauffrau → EUF, Einzelunternehmen → EUN, Freiberufler → FB.
+Anything else (a partnership, a KGaA) is refused with the list.
+
+### A sole owner's business
+
+For `legal_status` EU, EUF, EUN or FB the shareholder keys and `size_class` stay empty (refused if given:
+§§ 267, 267a HGB classify Kapitalgesellschaften) and the GuV is the full one (`income_statement` gkv;
+the MicroBilG positions are not marked for an Einzelunternehmen in the taxonomy). The ledger's lines may be
+the short G1 … G9; each goes to the line of the full GuV it is part of. The capital and Privat accounts sit
+on the line `P.A.K` and are mapped by `mapping-skr03-einzelunternehmen.csv` (laid over the default
+mapping): 0870-0899 to the Anfangskapital, 1800-1889 to the Entnahmen, 1890-1899 to the Einlagen of
+`bs.eqLiab.equity.subscribed.privateAccountSP`, whose Jahresüberschuss is the year's result. The
+Privat accounts are the year's Einlagen and Entnahmen in the Betriebsvermögensvergleich; a capital account
+that moves beside them is refused. The steuerliche Gewinnermittlung (report part SGE) is announced: `fpl`
+is the result plus `ledger.fiscal_additions(year)`. Every value is checked against the taxonomy's
+legalFormEU marking. ERiC asks for the GCD shareholder tuple whatever the legal form; for a sole owner it is
+sent with every fact empty (NIL). Not built: a negative capital (refused), the Kapitalkontenentwicklung of
+a partnership. `taxonomy.py` now extracts the legalFormEU column (`eu`) beside `kst`.
 
 `steuernummer`: the 13-digit ELSTER form is taken as it is, for every Land; from the form printed on
 the Bescheid only Berlin's conversion (FF/BBB/UUUUP → 11FF0BBBUUUUP) is derived. `eric_send.py info`
@@ -176,7 +196,7 @@ the Jahresüberschuss, `incomeStatementendswithBalProfit` false; so a UG that bo
 GmbHG Rücklage within the closing year, 2496 against 0846, is refused twice: 2496 is not mapped and
 0846 rises; book it in the following year, when the result is appropriated); no Überleitungsrechnung (an HGBM
 balance sheet that differs from the tax one); the steuerliche Gewinnermittlung and Anlagenspiegel
-report parts are not produced.
+report parts are not produced for a corporation (a sole owner's Gewinnermittlung is, from 0.3.0).
 
 ## Checking and sending
 

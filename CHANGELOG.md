@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 (release candidate, not tagged)
+
+The E-Bilanz of a sole owner's business on the Bilanz: Einzelkaufmann (e.K.), Einzelkauffrau, Einzelunternehmen,
+Freiberufler. A corporation's file is byte-identical to 0.2.2 (the fixture companies and the profit year
+compared file by file).
+
+- **Legal form**: `legal_status` EU, EUF, EUN, FB (GCD codes; spellings such as e.K., Einzelunternehmen,
+  Freiberufler). No shareholder keys and no size class; the full GuV (the MicroBilG positions are not marked
+  for an Einzelunternehmen); the ledger may keep the short lines G1 … G9.
+- **Equity**: the line `P.A.K` (capital and Privat accounts) on `bs.eqLiab.equity.subscribed.privateAccountSP`,
+  with `mapping-skr03-einzelunternehmen.csv` (0870-0899 Anfangskapital, 1800-1889 Entnahmen, 1890-1899
+  Einlagen); the result is its `netIncome`. The Privat accounts are the Einlagen and Entnahmen of the
+  Betriebsvermögensvergleich.
+- **Steuerliche Gewinnermittlung** (SGE): announced; `fpl.netIncome` is the result, `fpl.additions` what
+  the ledger's new optional `fiscal_additions(year)` names (Gewerbesteuer, nicht abziehbare Ausgaben).
+- **GCD**: ERiC 45 asks for the shareholder tuple whatever the legal form; a sole owner's is sent with
+  every fact NIL. Tried: without it ERiC reports twelve missing Mussfelder (170155092).
+- **Checks**: every value against the taxonomy's legalFormEU marking (new `eu` column, extracted by
+  `taxonomy.py` from the same 6.8 files; no other cell changed); `validate.py` knows a sole owner's result
+  position and its legal-form column.
+- **`saldenliste.py`**: `--fiscal-addition ELEMENT=AMOUNT`; the e.K.'s file from a CSV is byte-identical
+  to the ledger interface's.
+- ERiC 45.2.6.0 validates the fixture e.K. and Freiberufler with no errors and no hints (validation only).
+- Not built: a sole owner's negative capital (refused), partnerships.
+
 ## 0.2.2 (2026-12-18)
 
 The first public release, under the Apache License 2.0. Generator, checker and ERiC sender unchanged:
