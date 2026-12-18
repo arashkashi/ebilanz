@@ -1,0 +1,16 @@
+account,name,line,opening,closing
+0320,"Pkw",A.II,12000.00,10000.00
+0480,"GWG",A.II,0.00,1.00
+1200,"Bank",B.IV,1000.00,6199.00
+0800,"Gezeichnetes Kapital",P.A.I,-1000.00,-1000.00
+0868,"Verlustvortrag",P.A.IV,3000.00,3000.00
+0977,"Rückstellungen",P.B,0.00,-500.00
+0730,"Gesellschafterdarlehen",P.C1,-15000.00,-15000.00
+1576,"Vorsteuer 19 %",P.C2,0.00,50.00
+1776,"Umsatzsteuer 19 %",P.C2,0.00,-250.00
+8400,"Erlöse 19 %",G1,0,-5000.00
+8611,"Sachbezüge Kfz",G2,0,-1200.00
+4830,"Abschreibungen",G5,0,2000.00
+4980,"Betriebsbedarf",G6,0,1300.00
+4970,"Nebenkosten des Geldverkehrs",G6,0,200.00
+4510,"Kfz-Steuer",G9,0,200.00

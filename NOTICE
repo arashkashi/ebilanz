@@ -1,0 +1,12 @@
+ebilanz
+Copyright 2026 Congruent Tech UG (haftungsbeschränkt), Berlin
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The files taxonomy-6.8.csv, taxonomy-6.8-gkv.csv and gcd-6.8.csv are extracts of the HGB taxonomy 6.8
+(2024-04-01) and its GCD module, published by the German tax administration on https://www.esteuer.de/,
+(c) XBRL Deutschland e.V. They are not licensed under the Apache License; their use is subject to the terms
+of their publisher. taxonomy.py regenerates them from the official download.
+
+ERiC (ELSTER Rich Client) is not included. It is licensed by the German tax administration to registered
+software developers and must be obtained from the ELSTER developer portal.

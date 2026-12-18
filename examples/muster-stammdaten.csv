@@ -1,0 +1,20 @@
+key,value,note
+company_name,Muster Tech UG (haftungsbeschränkt),fictitious
+legal_status,UG,
+street,Beispielweg,
+house_no,1,
+zip,10115,
+city,Berlin,
+country,Deutschland,
+steuernummer,27/612/34567,fictitious Berlin form
+land,Berlin,
+register_number,HRB 000000 B,
+ust_idnr,,
+business,Softwareentwicklung,
+income_classification,trade,
+accounting_standard,HAOE,
+shareholder_name,Erika Mustermann,
+shareholder_legal_status,NPP,
+shareholder_share,1/1,
+shareholder_taxnumber,,
+shareholder_taxid,,

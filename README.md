@@ -13,6 +13,8 @@ object with six methods, below) and a Stammdaten CSV, and writes the files it re
 | File | What |
 |---|---|
 | `ebilanz.py` | the generator: figures, XBRL instance, readable Markdown summary |
+| `saldenliste.py` | the command: the E-Bilanz from a trial balance CSV (Quick start) |
+| `examples/` | a fictitious UG's Stammdaten and Saldenliste to start from |
 | `validate.py` | checks an instance as far as is possible without ERiC (independent of the generator) |
 | `eric_send.py` | the ELSTER envelope and ERiC via ctypes: `info`, `envelope`, `validate`, `send` |
 | `taxonomy.py` | regenerates the two taxonomy extracts from the official download |
@@ -22,6 +24,37 @@ object with six methods, below) and a Stammdaten CSV, and writes the files it re
 | `docs.md` | the rules, the sources, what the file contains, ERiC, open questions |
 
 Python 3.9+, standard library only. Tests: `python3 -m unittest test_ebilanz`.
+
+## Quick start
+
+Free software for the German **E-Bilanz** (§ 5b EStG) of a **UG or GmbH**: it turns a trial balance
+(Saldenliste) into the XBRL file the Finanzamt expects, checks it, and hands it to ELSTER's ERiC library for
+validation and transmission. Python 3.9+, standard library only, nothing to install.
+
+1. **Download** the latest release (ZIP) or `git clone` this repository, and unpack it anywhere.
+2. **Fill in two CSV files**, starting from the examples in `examples/`:
+   - `muster-stammdaten.csv`: the company's master data (name, legal form, address, Steuernummer, …);
+   - `muster-saldenliste.csv`: one line per account with its line in the Jahresabschluss and its opening
+     and closing balance (columns `account,name,line,opening,closing`; see `saldenliste.py` for the rules).
+3. **Generate** the file:
+
+       python3 -I saldenliste.py examples/muster-saldenliste.csv examples/muster-stammdaten.csv 2025
+       python3 -I saldenliste.py saldenliste.csv stammdaten.csv 2025 --adopted 2026-06-30   # final file
+
+4. **Check** it without ERiC: `python3 -I validate.py E-Bilanz-2025.xbrl`
+5. **Validate and send with ERiC.** ERiC is ELSTER's library and is not included: download it from the
+   ELSTER developer portal and register as a software developer there to receive **your own
+   HerstellerID** (never use someone else's: the HerstellerID names who made the transmitted data). Then
+   `eric_send.py validate`, a test transmission, and only then the real one (section "Checking and
+   sending" below; you need your ELSTER certificate and type its PIN when asked).
+
+Scope: Kapitalgesellschaften (GmbH, UG, AG, SE …), SKR03 mapping included (others via a mapping file),
+HGB taxonomy 6.8, the mandatory version for financial years up to 2025. Not for Einzelunternehmen,
+partnerships or the EÜR. A bookkeeping program can call the generator directly instead of
+`saldenliste.py` (section "The interface").
+
+**No warranty.** This is not certified software and gives no tax advice. You are responsible for what you
+file; check every figure against your adopted accounts before sending. See LICENSE (Apache-2.0) and NOTICE.
 
 ## The interface
 
@@ -164,10 +197,11 @@ carries the Testmerker and is deleted by ELSTER on arrival.
 
 ## Licence and the taxonomy
 
-The code is private for now; no licence is granted. The taxonomy extracts are derived from the HGB
-taxonomy published on <https://www.esteuer.de/>, **(c) XBRL Deutschland e.V.**; each extract names its
-source files and their SHA-256 in its first line. Whether the extract may be redistributed has **not
-been verified**; keep the repository private until it has.
+The code is licensed under the **Apache License 2.0** (LICENSE). The taxonomy extracts
+(`taxonomy-6.8.csv`, `taxonomy-6.8-gkv.csv`, `gcd-6.8.csv`) are **not** covered by that licence: they are
+derived from the HGB taxonomy published by the Finanzverwaltung on <https://www.esteuer.de/>,
+**(c) XBRL Deutschland e.V.**; each extract names its source files and their SHA-256 in its first line, and
+`taxonomy.py` rebuilds them from the official download. See NOTICE.
 
 ## Versions
 

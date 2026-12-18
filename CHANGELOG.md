@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.2 (2026-12-18)
+
+The first public release, under the Apache License 2.0. Generator, checker and ERiC sender unchanged:
+the files they write are byte-identical to 0.2.1.
+
+- **`saldenliste.py`** (new): the E-Bilanz from a trial balance CSV (`account,name,line,opening,closing`),
+  without a bookkeeping program; refuses an unbalanced list, a missing column, a bad amount or an account
+  listed twice. Its file is byte-identical to the one the ledger interface gives for the same figures
+  (test_saldenliste.py, 12 tests).
+- **`examples/`**: a fictitious UG's Stammdaten and Saldenliste to start from; they validate.
+- **README**: a Quick start, the scope, and that every user needs their own HerstellerID and ERiC.
+- **LICENSE** (Apache-2.0) and **NOTICE**: the taxonomy extracts are (c) XBRL Deutschland e.V. and not
+  under the Apache licence.
+
 ## 0.2.1 (2026-12-08)
 
 The first version ERiC 45 accepts: a company's real 2025 file, the three fixture companies and ten scenarios
