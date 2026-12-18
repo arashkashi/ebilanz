@@ -2,3 +2,4 @@ account,element,note
 0870-0899,bs.eqLiab.equity.subscribed.privateAccountSP.beginYear,"Festkapital / variables Kapital of an Einzelunternehmen (SKR03 0870/0880; 0871/0881 'nur Einzelunternehmen'): the owner's capital, as it stands before the year's Privat accounts and result"
 1800-1889,bs.eqLiab.equity.subscribed.privateAccountSP.incomeUseWithdrawals,"Privatentnahmen, Privatsteuern, Sonderausgaben, Zuwendungen, außergewöhnliche Belastungen, unentgeltliche Wertabgaben (SKR03 1800-1889): the owner's Entnahmen of the year"
 1890-1899,bs.eqLiab.equity.subscribed.privateAccountSP.incomeUseDeposits,"Privateinlagen (SKR03 1890/1891): the owner's Einlagen of the year"
+4930-4944,is.netIncome.regular.operatingTC.otherCost.otherOrdinary,"Bürobedarf, Zeitschriften, Bücher (Fachliteratur): the default Verwaltungsaufwendungen (otherCost.administration) is not marked for an Einzelunternehmen (legalFormEU); andere ordentliche sonstige betriebliche Aufwendungen is"
