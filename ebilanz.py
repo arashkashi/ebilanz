@@ -21,6 +21,7 @@ ERiC (ELSTER's library); validate.py checks it without ERiC.
 """
 import csv
 import re
+import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -164,7 +165,15 @@ SOLE_OWNER_FORMS = {
     "EUN": ("eun", "einzelunternehmen", "einzelunternehmer", "einzelunternehmerin"),
     "FB": ("fb", "freiberufler", "freiberuflerin", "freier beruf", "angehörige der freien berufe"),
 }
-SOLE_OWNER_STAMMDATEN = tuple(k for k in EBILANZ_STAMMDATEN if not k.startswith("shareholder_"))
+# The accounting standard of a sole owner's business, when the Stammdaten give none. A Kaufmann (e.K., e.Kfr.)
+# keeps HGB books and his Handelsbilanz is the tax balance sheet too (HAOE, "Einheitsbilanz"). An Einzelunternehmen
+# without register entry or a Freiberufler is no Kaufmann (§§ 1, 238, 242 HGB): no Handelsbilanz exists, his Bilanz
+# is the Betriebsvermögensvergleich of § 4 Abs. 1 EStG, a balance sheet under tax law only (AO, "deutsches
+# Steuerrecht"). The Finanzverwaltung processes AO and HAOE alike as a Steuerbilanz (Technischer Leitfaden 6.9,
+# B.13), so an explicit HAOE or HGBM for him is kept, with a warning.
+SOLE_OWNER_STANDARD = {"EU": "HAOE", "EUF": "HAOE", "EUN": "AO", "FB": "AO"}
+SOLE_OWNER_STAMMDATEN = tuple(k for k in EBILANZ_STAMMDATEN
+                              if not k.startswith("shareholder_") and k != "accounting_standard")
 SHAREHOLDER_FORMS = ("NPP", "NPB", "PG", "KOER")
 # Size class (§§ 267, 267a HGB) -> (GCD sizeClass, reportedSizeClassBs); spellings case-insensitive.
 SIZE_CLASSES = {
@@ -235,6 +244,23 @@ def is_sole_owner(stammdaten):
     return stammdaten["legal_status"] in SOLE_OWNER_FORMS
 
 
+def is_kaufmann(stammdaten):
+    """A corporation or a registered Einzelkaufmann / Einzelkauffrau (EU, EUF): HGB books, a Jahresabschluss."""
+    return stammdaten["legal_status"] not in ("EUN", "FB")
+
+
+def adoption_words(stammdaten, on):
+    """What made the accounts final, in the readable summary. A corporation's are adopted by its members
+    (Feststellung, § 46 Nr. 1 GmbHG); a Kaufmann draws up and signs his own (§§ 242, 245 HGB); a business
+    that is no Kaufmann has only its Bilanz und GuV under § 4 Abs. 1 EStG, made on a date."""
+    day = on.strftime("%d.%m.%Y")
+    if not is_sole_owner(stammdaten):
+        return f"Jahresabschluss festgestellt am {day}"
+    if is_kaufmann(stammdaten):
+        return f"Jahresabschluss aufgestellt und unterzeichnet am {day} (§ 245 HGB)"
+    return f"Bilanz und GuV (Gewinnermittlung nach § 4 Abs. 1 EStG) erstellt am {day}"
+
+
 def read_stammdaten(path):
     """
     The company's GCD facts: a CSV key,value[,note]. Refuses a missing file, a missing required key and
@@ -253,6 +279,14 @@ def read_stammdaten(path):
     missing = [k for k in (SOLE_OWNER_STAMMDATEN if sole_owner else EBILANZ_STAMMDATEN) if not rows.get(k)]
     if missing:
         raise SystemExit(f"refused: {path.name} has no value for {', '.join(missing)}")
+    warnings = []
+    if sole_owner:
+        given = rows.get("accounting_standard") or ""
+        rows["accounting_standard"] = given or SOLE_OWNER_STANDARD[rows["legal_status"]]
+        if given and given != SOLE_OWNER_STANDARD[rows["legal_status"]] and not is_kaufmann(rows):
+            warnings.append(f"accounting_standard {given} for legal_status {rows['legal_status']}: a business that is no "
+                            "Kaufmann keeps no Handelsbilanz; its Bilanz is a Steuerbilanz (AO, deutsches Steuerrecht). "
+                            "Kept as given; leave it empty for AO")
     if rows["accounting_standard"] not in EBILANZ_NOT_PERMITTED:
         raise SystemExit(f"refused: accounting_standard {rows['accounting_standard']} is not one of "
                          f"{', '.join(EBILANZ_NOT_PERMITTED)}")
@@ -282,7 +316,9 @@ def read_stammdaten(path):
     if kn not in YES + NO:
         raise SystemExit(f"refused: kontennachweis {rows.get('kontennachweis')!r} is not yes or no")
     overrides = rows.get("mapping_overrides") or None
-    rows.update(size_class=size, income_statement=guv, kontennachweis=kn in YES,
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    rows.update(size_class=size, income_statement=guv, kontennachweis=kn in YES, warnings=warnings,
                 mapping_overrides=str((path.parent / overrides).resolve()) if overrides else None)
     return rows
 
@@ -524,8 +560,11 @@ def ebilanz_figures(ledger, year, stammdaten_path, mapping_path=MAPPING_SKR03):
         options = Mapping.candidates(line["element"], balance)
         element = next((e for e in options if below(gaap, e, anchor)), None)
         if element is None:
+            # name the line the account's element does lie under (SKR03 class 3, Wareneingang, is Materialaufwand:
+            # G3 in the short GuV, GKV5 in the full one)
+            fits = [ln for ln, anc in anchors.items() if any(below(gaap, e, anc) for e in options)]
             problems.append(f"account {a} is on line {position} of the Jahresabschluss, but {' / '.join(options)} "
-                            f"is not below {anchor}")
+                            f"is not below {anchor}" + (f"; put the account on line {' or '.join(fits)}" if fits else ""))
             continue
         if anchor.startswith("bs.eqLiab.equity") or below(gaap, element, "bs.eqLiab.equity"):
             equity_of[a] = element
@@ -695,7 +734,9 @@ def ebilanz_gcd(year, figures, status, approved_on, today):
     lines = [item("genInfo.doc.id.generationDate", today.isoformat())]
     lines += tup("genInfo.report.id.reportType", item("genInfo.report.id.reportType.reportType.JA", ""))
     lines += tup("genInfo.report.id.reportStatus", item(f"genInfo.report.id.reportStatus.reportStatus.{status}", ""))
-    if approved_on:
+    # dateofapproval is the date of the Feststellung or Billigung (§ 328 Abs. 1a HGB): a corporation's members'
+    # resolution. A sole owner adopts nothing; his E-Bilanz is final by its status E alone (Leitfaden 6.9, B.14.3.1.1).
+    if approved_on and not sole_owner:
         lines.append(item("genInfo.report.id.reportStatus.reportStatus.dateofapproval", approved_on.isoformat()))
     lines += tup("genInfo.report.id.revisionStatus", item("genInfo.report.id.revisionStatus.revisionStatus.E", ""))
     lines += tup("genInfo.report.id.reportElement",
@@ -836,7 +877,7 @@ def ebilanz_document(year, figures):
     """What the E-Bilanz says, readable: every position with a value, and the Mussfelder sent empty."""
     gaap, values, s = figures["gaap"], figures["values"], figures["stammdaten"]
     t, root, micro_guv = figures["totals"], figures["root"], figures["shell"] == "microbilg"
-    status = "endgültig, Jahresabschluss festgestellt am " + figures["approved_on"].strftime("%d.%m.%Y") \
+    status = "endgültig, " + adoption_words(s, figures["approved_on"]) \
         if figures["status"] == "E" else "vorläufig (nicht zur Übermittlung)"
     view = "steuerliche Sicht nach MicroBilG" if micro_guv else "steuerliche Sicht, GuV nach dem Gesamtkostenverfahren"
     parts = "Bilanz, GuV nach MicroBilG, steuerlicher Betriebsvermögensvergleich" if micro_guv \
@@ -880,13 +921,14 @@ def ebilanz_document(year, figures):
                    f"{fmt(figures['withdrawals'])}.")
     out += ["- Jede Zeile des Jahresabschlusses ist gleich der Taxonomie-Position, unter der ihre Konten liegen.",
             "- Steuerbilanz = Handelsbilanz (Einheitsbilanz): keine Überleitungsrechnung." if s["accounting_standard"] == "HAOE"
-            else f"- Bilanzierungsstandard {s['accounting_standard']}.",
+            else "- Bilanzierungsstandard AO (deutsches Steuerrecht): die Bilanz ist eine Steuerbilanz, keine Handelsbilanz."
+            if s["accounting_standard"] == "AO" else f"- Bilanzierungsstandard {s['accounting_standard']}.",
             (f"- Steuerliche Gewinnermittlung (fpl): Jahresergebnis {fmt(values['fpl.netIncome'])}, steuerlicher Gewinn "
              f"{fmt(values['fpl'])} (nach den Hinzurechnungen nicht abziehbarer Ausgaben)." if figures["sole_owner"] else
              "- Steuerliche Gewinnermittlung (fpl): für eine Kapitalgesellschaft rechtsformfremd, alle Positionen ohne "
              "Wert; der steuerliche Gewinn steht in der Körperschaftsteuererklärung."),
             "- Anlagenspiegel (brutto): ohne Werte übermittelt (eine NIL-Angabe zum Anlagevermögen, wie ERiCs "
-            "Beispiel einer GmbH).", "",
+            "Beispiel einer GmbH).", *[f"- Warnung: {w}." for w in s.get("warnings", [])], "",
             f"## Mussfelder ohne Wert ({len(figures['nil'])}, als NIL übermittelt)", "",
             "Diese Pflichtpositionen kommen in den Büchern nicht vor; sie werden ohne Wert übermittelt "
             "(BMF-Schreiben vom 28.09.2011, Rn. 16).", ""]

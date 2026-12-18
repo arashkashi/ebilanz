@@ -276,6 +276,14 @@ def validate(path, taxonomy_dir=None, extract_dir=HERE, corporation_only=False):
         foreign = [n for n in facts if gaap[n][column] != "1"] + \
                   [n for n in sorted(gcd_values) if gcd[n][column] != "1" and gcd[n]["substitution"] != "tuple"]
         errors += [f"{n} carries a value but is not for the legal form {legal} (rechtsformfremd, ERiC 170185125)" for n in foreign]
+    # Warnings, not errors (ERiC accepts both): a business that is no Kaufmann has no Handelsbilanz, so its
+    # standard is AO; and a sole owner has no Feststellung or Billigung for dateofapproval (§ 328 Abs. 1a HGB).
+    if legal in ("EUN", "FB") and standard != "AO":
+        notes.append(f"warning: accounting standard {standard} for legal form {legal}: no Kaufmann, no Handelsbilanz; "
+                     "AO (deutsches Steuerrecht) is the standard of his Bilanz")
+    if legal in SOLE_OWNER_FORMS and "genInfo.report.id.reportStatus.reportStatus.dateofapproval" in present_gcd:
+        notes.append(f"warning: dateofapproval for legal form {legal}: a sole owner adopts no accounts (it is the "
+                     "date of a Feststellung or Billigung, § 328 Abs. 1a HGB)")
     if not any(d.get(ANLAGENSPIEGEL_DIMENSION) for _, d, _ in table_facts):
         errors.append("no fact of the Anlagenspiegel (brutto) is sent (ERiC 170405045)")
 

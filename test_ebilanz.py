@@ -744,6 +744,9 @@ TRADER_EK = balanced({
     "4654": ("Nicht abzugsfähige Bewirtungskosten", "G6", "aufwand", D("0"), D("100.00")),
     "4320": ("Gewerbesteuer", "G8", "aufwand", D("0"), D("300.00")),
 })
+# The e.K. with office supplies (4930) and goods bought (3400, Wareneingang: Materialaufwand, G3)
+TRADER_EK_SHOP = balanced({**TRADER_EK, "4930": ("Bürobedarf", "G6", "aufwand", D("0"), D("150.00")),
+                           "3400": ("Wareneingang 19 % Vorsteuer", "G3", "aufwand", D("0"), D("1000.00"))})
 TRADER_EK_ADDITIONS = {"fpl.additions.tradeTaxEStG4_5b": D("300.00"),
                        "fpl.additions.nonDeductableExpEStG4_5EStG4_7": D("100.00")}
 SOLE_OWNER = dict(shareholder_name="", shareholder_legal_status="", shareholder_share="", register_number="HRA 000001")
@@ -756,19 +759,24 @@ COMPANIES = {
 # The sole owners: not in COMPANIES, whose tests are a corporation's, but in EricCompaniesTests too.
 SOLE_OWNERS = {
     "trader e.K.": (TRADER_EK, stammdaten("Erika Muster e.K.", "e.K.", **SOLE_OWNER)),
+    # no Kaufmann: no register entry, and the accounting standard left to the default (AO)
     "freelancer": (TRADER_EK, stammdaten("Erika Muster", "Freiberufler", income_classification="selfEmployment",
-                                         **{**SOLE_OWNER, "register_number": ""})),
+                                         **{**SOLE_OWNER, "register_number": "", "accounting_standard": ""})),
+    "small trader": (TRADER_EK, stammdaten("Erika Muster Werkstatt", "Einzelunternehmen",
+                                           **{**SOLE_OWNER, "register_number": "", "accounting_standard": ""})),
 }
+ADOPTED = date(2026, 5, 20)
 
 
 class GenericFixture(Fixture):
-    def company(self, name, accounts=None, stamm=None, movements=None, today=TODAY, additions=None):
+    def company(self, name, accounts=None, stamm=None, movements=None, today=TODAY, additions=None, adopted=None):
+        """The company's E-Bilanz: preliminary, or final when `adopted` gives the date its accounts were made final."""
         default_accounts, default_stamm = {**COMPANIES, **SOLE_OWNERS}[name]
         path = self.write(f"{name}.csv", stamm or default_stamm)
-        ledger = GenericLedger(accounts or default_accounts, movements=movements)
+        ledger = GenericLedger(accounts or default_accounts, movements=movements, adopted_on=adopted)
         if name in SOLE_OWNERS:
             ledger.fiscal_additions = lambda year: TRADER_EK_ADDITIONS if additions is None else additions
-        return ebilanz.generate(ledger, 2025, path, preliminary=True, today=today), ledger
+        return ebilanz.generate(ledger, 2025, path, preliminary=adopted is None, today=today), ledger
 
     def company_refusal(self, name, **kw):
         with self.assertRaises(SystemExit) as refused:
@@ -1038,6 +1046,92 @@ class SoleOwnerTests(GenericFixture):
         self.assertIn("legalStatus.legalStatus.FB ", xml)
         self.assertIn("incomeClassification.selfEmployment", xml)
         self.assertEqual(validate.validate(self.write("fb.xbrl", xml))[0], [])
+
+    def test_an_unregistered_trader_is_eun_with_income_from_trade(self):
+        (xml, _, _), _ = self.company("small trader")
+        self.assertIn("legalStatus.legalStatus.EUN ", xml)
+        self.assertIn("incomeClassification.trade", xml)
+        self.assertEqual(validate.validate(self.write("eun.xbrl", xml))[0], [])
+
+    def test_the_accounting_standard_follows_the_legal_form(self):
+        # a Kaufmann's Handelsbilanz is his Steuerbilanz (HAOE); a business that is no Kaufmann has only a
+        # Steuerbilanz (AO, deutsches Steuerrecht)
+        for name, standard in (("trader e.K.", "HAOE"), ("freelancer", "AO"), ("small trader", "AO")):
+            with self.subTest(name):
+                (xml, md, f), _ = self.company(name)
+                self.assertEqual(f["stammdaten"]["accounting_standard"], standard)
+                self.assertIn(f"accountingStandard.accountingStandard.{standard} ", xml)
+                errors, notes = validate.validate(self.write(f"{name}.xbrl", xml))
+                self.assertEqual(errors, [])
+                self.assertEqual([n for n in notes if n.startswith("warning")], [])
+                self.assertNotIn("Warnung", md)
+        (xml, md, _), _ = self.company("freelancer")
+        self.assertIn("Bilanzierungsstandard AO (deutsches Steuerrecht): die Bilanz ist eine Steuerbilanz", md)
+        # an Einzelkauffrau is a Kaufmann too
+        stamm = stammdaten("Erika Muster e.Kfr.", "Einzelkauffrau", **{**SOLE_OWNER, "accounting_standard": ""})
+        (xml, _, _), _ = self.company("trader e.K.", stamm=stamm)
+        self.assertIn("accountingStandard.accountingStandard.HAOE ", xml)
+
+    def test_an_explicit_handelsbilanz_standard_for_no_kaufmann_is_kept_with_a_warning(self):
+        stamm = stammdaten("Erika Muster", "Freiberufler", income_classification="selfEmployment",
+                           **{**SOLE_OWNER, "register_number": "", "accounting_standard": "HAOE"})
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            (xml, md, _), _ = self.company("freelancer", stamm=stamm)
+        self.assertIn("accountingStandard.accountingStandard.HAOE ", xml)
+        self.assertIn("warning: accounting_standard HAOE for legal_status FB", err.getvalue())
+        self.assertIn("- Warnung: accounting_standard HAOE for legal_status FB", md)
+        errors, notes = validate.validate(self.write("fb-haoe.xbrl", xml))
+        self.assertEqual(errors, [])
+        self.assertTrue(any(n.startswith("warning: accounting standard HAOE for legal form FB") for n in notes), notes)
+        # an e.K. with HAOE, or any sole owner with an unknown standard: no warning, or the old refusal
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.company("trader e.K.")
+        self.assertEqual(err.getvalue(), "")
+        odd = stammdaten("Erika Muster", "Freiberufler", **{**SOLE_OWNER, "accounting_standard": "IFRS"})
+        self.assertIn("accounting_standard IFRS", self.company_refusal("freelancer", stamm=odd))
+
+    def test_a_sole_owners_final_ebilanz_has_no_feststellung(self):
+        # dateofapproval is the date of a Feststellung or Billigung (§ 328 Abs. 1a HGB), which a sole owner does
+        # not have; the status E alone makes the file final. The summary names what he did instead.
+        words = {"trader e.K.": "endgültig, Jahresabschluss aufgestellt und unterzeichnet am 20.05.2026 (§ 245 HGB)",
+                 "freelancer": "endgültig, Bilanz und GuV (Gewinnermittlung nach § 4 Abs. 1 EStG) erstellt am 20.05.2026",
+                 "small trader": "endgültig, Bilanz und GuV (Gewinnermittlung nach § 4 Abs. 1 EStG) erstellt am 20.05.2026"}
+        for name, said in words.items():
+            with self.subTest(name):
+                (xml, md, f), _ = self.company(name, adopted=ADOPTED)
+                self.assertEqual(f["status"], "E")
+                self.assertIn("reportStatus.reportStatus.E ", xml)
+                self.assertNotIn("dateofapproval", xml)
+                self.assertIn(said, md)
+                self.assertNotIn("festgestellt", md)
+                errors, notes = validate.validate(self.write(f"{name}-final.xbrl", xml))
+                self.assertEqual(errors, [])
+                self.assertEqual([n for n in notes if n.startswith("warning")], [])
+        # a corporation keeps its Feststellung
+        (xml, md, _), _ = self.company("service UG", adopted=ADOPTED)
+        self.assertIn("dateofapproval", xml)
+        self.assertIn("endgültig, Jahresabschluss festgestellt am 20.05.2026", md)
+
+    def test_office_supplies_of_a_sole_owner_are_other_ordinary_expenses(self):
+        # SKR03 4930-4944 go to otherCost.administration by default, which the taxonomy does not mark for an
+        # Einzelunternehmen (legalFormEU): ERiC refuses it (rechtsformfremd). A sole owner's go to otherOrdinary.
+        (xml, _, f), _ = self.company("trader e.K.", accounts=TRADER_EK_SHOP)
+        self.assertEqual(f["values"]["is.netIncome.regular.operatingTC.otherCost.otherOrdinary"], D("150.00"))
+        self.assertNotIn("is.netIncome.regular.operatingTC.otherCost.administration", f["values"])
+        self.assertEqual(f["values"]["is.netIncome.regular.operatingTC.grossTradingProfit.materialServices"], D("1000.00"))
+        self.assertEqual(validate.validate(self.write("ek-shop.xbrl", xml))[0], [])
+        # a corporation keeps the default
+        gmbh = balanced({**TRADING_GMBH, "4930": ("Bürobedarf", "G6", "aufwand", D("0"), D("150.00"))})
+        (_, _, f), _ = self.company("trading GmbH", accounts=gmbh)
+        self.assertEqual(f["values"]["is.netIncome.regular.operatingTC.otherCost.administration"], D("150.00"))
+
+    def test_goods_bought_on_the_wrong_line_are_refused_with_the_right_one(self):
+        wrong = balanced({**TRADER_EK_SHOP, "3400": ("Wareneingang 19 % Vorsteuer", "G6", "aufwand", D("0"), D("1000.00"))})
+        message = self.company_refusal("trader e.K.", accounts=wrong)
+        self.assertIn("account 3400 is on line G6", message)
+        self.assertIn("put the account on line GKV5 or G3", message)
 
     def test_what_a_sole_owner_does_not_have_is_refused(self):
         with_shareholder = stammdaten("Erika Muster e.K.", "e.K.")
@@ -1595,6 +1689,14 @@ class EricCompaniesTests(GenericFixture):
         for name in list(COMPANIES) + list(SOLE_OWNERS):
             with self.subTest(name):
                 self.assertIn(self.eric(name), ERIC_ACCEPTS)
+
+    def test_eric_validates_a_sole_owners_final_file(self):
+        # status E without dateofapproval, and AO for the businesses that are no Kaufmann
+        for name in SOLE_OWNERS:
+            with self.subTest(name):
+                self.assertIn(self.eric(name, adopted=ADOPTED), ERIC_ACCEPTS)
+        with self.subTest("e.K. with Bürobedarf and Wareneingang"):
+            self.assertIn(self.eric("trader e.K.", accounts=TRADER_EK_SHOP, adopted=ADOPTED), ERIC_ACCEPTS)
 
     def test_eric_validates_every_scenario(self):
         runner = ScenarioTests("test_every_scenario_ties_validates_and_repeats")
