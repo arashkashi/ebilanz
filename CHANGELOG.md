@@ -1,6 +1,30 @@
 # Changelog
 
-## 0.3.0 (release candidate, not tagged)
+## 0.3.1 (2026-12-18)
+
+Corrections for a sole owner's E-Bilanz, from a review of the GCD texts and the statutes. A corporation's
+file is byte-identical to 0.3.0 (the fixture companies and every scenario, preliminary and final, compared
+file by file).
+
+- **Accounting standard**: an Einzelunternehmen without register entry (EUN) or a Freiberufler (FB) is no
+  Kaufmann and keeps no Handelsbilanz, so `accounting_standard` defaults to AO ("deutsches Steuerrecht");
+  an e.K. or e.Kfr. defaults to HAOE. For a sole owner the key is optional. An explicit value still wins;
+  HAOE or HGBM for EUN/FB is kept with a warning (on stderr, in the summary and from `validate.py`), not
+  refused: ERiC accepts it and the Finanzverwaltung processes AO and HAOE alike (Leitfaden 6.9, B.13).
+- **No Feststellung for a sole owner**: `dateofapproval` (the date of a Feststellung or Billigung, § 328
+  Abs. 1a HGB) is sent for a corporation only; status E alone makes a sole owner's file final. The
+  summary says "Jahresabschluss aufgestellt und unterzeichnet am … (§ 245 HGB)" for an e.K. and "Bilanz
+  und GuV (Gewinnermittlung nach § 4 Abs. 1 EStG) erstellt am …" for EUN and FB, never "festgestellt".
+  `validate.py` warns on a sole owner's `dateofapproval`.
+- **Bürobedarf**: SKR03 4930-4944 go for a sole owner to `otherCost.otherOrdinary` (andere ordentliche
+  sonstige betriebliche Aufwendungen); the default `otherCost.administration` is not marked for an
+  Einzelunternehmen, so an e.K. that booked office supplies was refused.
+- **A line that does not fit**: the refusal now names the line the account's element lies under, e.g.
+  SKR03 class 3 (Wareneingang) on G6: "put the account on line GKV5 or G3" (Materialaufwand).
+- ERiC 45.2.6.0 validates the e.K., the Freiberufler and an Einzelunternehmen without register, final and
+  preliminary, and an e.K. with Bürobedarf and Wareneingang: no errors, no hints (validation only).
+
+## 0.3.0 (2026-12-18)
 
 The E-Bilanz of a sole owner's business on the Bilanz: Einzelkaufmann (e.K.), Einzelkauffrau, Einzelunternehmen,
 Freiberufler. A corporation's file is byte-identical to 0.2.2 (the fixture companies and the profit year

@@ -76,7 +76,7 @@ its produced files. Every refusal is a `SystemExit` with the reason. `ledger` is
 | `position(account)` | the account's line in the Jahresabschluss, one of the codes below |
 | `account_name(account)` | its name, for messages |
 | `refuse_unless_clean(year, what)` | raises `SystemExit` unless the year's books pass every check (used for `preliminary=True`) |
-| `adopted_on(year)` | the date the shareholders adopted (festgestellt) the accounts; raises `SystemExit` if they have not (used for the final file) |
+| `adopted_on(year)` | the date the accounts were made final: a corporation's Feststellung by its shareholders, an Einzelkaufmann's signature (§ 245 HGB), the day a Freiberufler's or unregistered trader's Bilanz was made; raises `SystemExit` if there is none (used for the final file) |
 | `fiscal_additions(year)` | *optional, a sole owner's*: `{element: Decimal}`, what the steuerliche Gewinnermittlung adds back to the result, each element below `fpl.additions` (e.g. `fpl.additions.tradeTaxEStG4_5b`, the Gewerbesteuer, § 4 Abs. 5b EStG; `fpl.additions.nonDeductableExpEStG4_5EStG4_7`) |
 | `equity_movements(year)` | *optional*: `{"contributions": Decimal, "distributions": Decimal}`, the year's Einlagen and Entnahmen/Ausschüttungen, for a year whose equity movements the accounts alone cannot classify (below) |
 
@@ -94,7 +94,7 @@ Line codes (`BILANZ_ANCHOR` and `GUV_ANCHOR` in `ebilanz.py`), each with its anc
   `P.C` Verbindlichkeiten (or the short form's split: `P.C1` gegenüber Gesellschaftern, `P.C2`
   sonstige), `P.D` passive Rechnungsabgrenzung.
 - GuV nach MicroBilG (§ 275 Abs. 5 HGB): `G1` Umsatzerlöse, `G2` sonstige Erträge, `G3`
-  Materialaufwand, `G4` Personalaufwand, `G5` Abschreibungen, `G6`/`G7` sonstige Aufwendungen (incl.
+  Materialaufwand (SKR03 class 3, Wareneingang and Fremdleistungen; `GKV5` in the full GuV), `G4` Personalaufwand, `G5` Abschreibungen, `G6`/`G7` sonstige Aufwendungen (incl.
   Zinsen), `G8`/`G9` Steuern.
 - GuV nach dem Gesamtkostenverfahren (§ 275 Abs. 2 HGB), numbered as the law numbers it: `GKV1`
   Umsatzerlöse, `GKV2` Bestandsveränderungen, `GKV3` andere aktivierte Eigenleistungen, `GKV4`
@@ -109,7 +109,8 @@ from one line to another; every total is rolled up through the taxonomy's calcul
 compared with `totals` line by line. A line the chosen GuV form does not know is refused.
 
 `preliminary=True` writes status *vorläufig* (V) for a year not yet adopted; otherwise the file is
-*endgültig* (E) with the adoption date. `today` is the generation date written into the file; pass it
+*endgültig* (E), with a corporation's adoption date (`dateofapproval`, the Feststellung of § 328 Abs. 1a
+HGB; a sole owner sends none). `today` is the generation date written into the file; pass it
 to regenerate a file byte for byte.
 
 ## Setting up another company
@@ -117,7 +118,7 @@ to regenerate a file byte for byte.
 Everything company-specific is in the Stammdaten CSV (`key,value,note`); the program keeps no company
 data. Required: `company_name, legal_status, street, house_no, zip, city, country, steuernummer, land,
 income_classification` (trade, selfEmployment, forestryAndAgriculture or other), `accounting_standard`
-(HAOE, AO or HGBM), `shareholder_name, shareholder_legal_status` (NPP, NPB, PG or KOER),
+(HAOE, AO or HGBM; for a sole owner optional, see below), `shareholder_name, shareholder_legal_status` (NPP, NPB, PG or KOER),
 `shareholder_share` (e.g. 1/1). Optional (empty optional values are sent as NIL):
 
 | Key | Values | Default |
@@ -147,7 +148,20 @@ Privat accounts are the year's Einlagen and Entnahmen in the Betriebsvermögensv
 that moves beside them is refused. The steuerliche Gewinnermittlung (report part SGE) is announced: `fpl`
 is the result plus `ledger.fiscal_additions(year)`. Every value is checked against the taxonomy's
 legalFormEU marking. ERiC asks for the GCD shareholder tuple whatever the legal form; for a sole owner it is
-sent with every fact empty (NIL). Not built: a negative capital (refused), the Kapitalkontenentwicklung of
+sent with every fact empty (NIL).
+
+The accounting standard and the date (from 0.3.1). An Einzelkaufmann (EU, EUF) keeps HGB books: his
+Handelsbilanz is the Steuerbilanz, `accounting_standard` defaults to HAOE, and the summary says
+"Jahresabschluss aufgestellt und unterzeichnet am …" (§§ 242, 245 HGB). An Einzelunternehmen without
+register entry (EUN) or a Freiberufler (FB) is no Kaufmann and has no Handelsbilanz: the default is AO
+("deutsches Steuerrecht"), and the summary says "Bilanz und GuV (Gewinnermittlung nach § 4 Abs. 1 EStG)
+erstellt am …". A value given in the Stammdaten is kept; for EUN or FB anything but AO is kept with a
+warning (stderr, the summary, `validate.py`), because the Finanzverwaltung treats AO and HAOE alike
+(Technischer Leitfaden 6.9, B.13) but HAOE claims a Handelsbilanz. No sole owner sends `dateofapproval`:
+it is the date of a Feststellung or Billigung (§ 328 Abs. 1a HGB), and status E alone makes the file final.
+In `mapping-skr03-einzelunternehmen.csv` SKR03 4930-4944 (Bürobedarf, Fachliteratur) go to
+`otherCost.otherOrdinary`: the default `otherCost.administration` is not marked for an Einzelunternehmen.
+Not built: a negative capital (refused), the Kapitalkontenentwicklung of
 a partnership. `taxonomy.py` now extracts the legalFormEU column (`eu`) beside `kst`.
 
 `steuernummer`: the 13-digit ELSTER form is taken as it is, for every Land; from the form printed on
